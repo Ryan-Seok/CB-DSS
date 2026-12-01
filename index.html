@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Cash-Balanced DSS 백테스터 V1.0.3 | 코드 업데이트: 2026-12-01 15:36 (KST) | 기반: Variable-Weighted DSS 백테스터 V1.0.8 -->
+<!-- Cash-Balanced DSS 백테스터 V1.0.4 | 코드 업데이트: 2026-12-02 08:51 (KST) | 기반: Variable-Weighted DSS 백테스터 V1.0.8 -->
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cash-Balanced DSS 백테스터 V1.0.3</title>
+    <title>Cash-Balanced DSS 백테스터 V1.0.4</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
@@ -91,8 +91,49 @@
         .btn-ghost:hover { background: #F4F6F8; }
         .kbd { font-size: 11px; border: 1px solid rgba(255,255,255,.4); border-radius: 4px; padding: 0 5px; margin-left: 8px; opacity: .8; font-weight: 500; }
 
-        .heatmap-cell { transition: transform 0.15s; }
-        .heatmap-cell:hover { transform: scale(1.08); position: relative; z-index: 10; outline: 1px solid #555; }
+        /* 연도별 성과 */
+        .tbl-annual tbody td { border-bottom: 1px solid var(--line-soft); font-size: 12.5px; }
+        .cell-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 150px; }
+        .rbar { position: relative; display: inline-block; height: 10px; flex: none; }
+        .rbar > span { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+        .rbar .rbar-max { background: #FBD5D5; top: 0; height: 10px; }
+        .rbar .rbar-fin { top: 2px; height: 6px; }
+        .rbar .rbar-zero { width: 1px; background: #9AA4AF; top: -2px; height: 14px; border-radius: 0; }
+        .mbar { display: inline-flex; justify-content: flex-end; height: 8px; flex: none; }
+        .mbar > span { display: block; height: 100%; background: #60A5FA; border-radius: 2px; }
+        .ret-num { display: inline-block; min-width: 64px; text-align: right; }
+        .max-ret { display: inline-block; min-width: 82px; text-align: right; font-size: 11px; color: var(--faint); font-weight: 500; white-space: nowrap; }
+        .bar-track { display: inline-block; width: 72px; height: 6px; background: #F1F3F5; border-radius: 3px; overflow: hidden; direction: rtl; }
+        .bar-fill { display: block; height: 100%; border-radius: 3px; }
+        .total-row td { background: #F6F7F9; border-top: 1.5px solid #CBD2D9; }
+        .tbl tbody tr.total-row:hover td { background: #F6F7F9; }
+
+        /* 월별 수익률 */
+        .tbl-hm { border-collapse: separate; border-spacing: 0; }
+        .tbl-hm tbody tr:hover { background: transparent; }
+        .hm-tile { display: block; min-width: 54px; padding: 6px 2px; border-radius: 5px; font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+        .hm-strong { font-weight: 800; }
+        .hm-empty { color: #CBD2D9; font-weight: 400; }
+        .heatmap-cell .hm-tile { transition: transform .12s; }
+        .heatmap-cell:hover .hm-tile:not(.hm-empty) { transform: scale(1.08); box-shadow: 0 2px 6px rgba(28,39,51,.18); }
+        .hm-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+        .hm-scale { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(37,99,235,.9), rgba(37,99,235,.08) 49%, #F1F3F5 50%, rgba(220,38,38,.08) 51%, rgba(220,38,38,.9)); }
+
+        /* 일별 거래 내역 */
+        .tbl-log tbody td { border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+        .tbl-log tbody tr.mstart td { border-top: 1.5px solid #CBD2D9; }
+        .tbl-log tbody tr:hover td { background: #F5F8FA; }
+        .tbl-log tbody tr[data-ev] td.sticky { box-shadow: inset 3px 0 0 var(--brand); }
+        .only-ev tr:not([data-ev]) { display: none; }
+        .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.6; }
+        .pill-sf { background: #EAF1FE; color: #1D4ED8; }
+        .pill-ag { background: #FDECEC; color: #B91C1C; }
+        .pill-buy { background: #1D4ED8; color: #fff; min-width: 30px; }
+        .pill-partial { background: #FFEDD5; color: #C2410C; }
+        .pill-hold { background: #F1F3F5; color: #6B7785; font-weight: 600; }
+        .pill-cash { background: #E6F0F2; color: #0F4C5C; }
+        .pill-dss { background: #FFF1E6; color: #C2410C; }
+        .dd-bar { display: inline-block; height: 5px; border-radius: 3px; background: #93C5FD; }
         .custom-scrollbar::-webkit-scrollbar, .scroll-box::-webkit-scrollbar { width: 8px; height: 8px; }
         .custom-scrollbar::-webkit-scrollbar-thumb, .scroll-box::-webkit-scrollbar-thumb { background: #C8CFD6; border-radius: 4px; }
 
@@ -149,7 +190,7 @@
                     <input type="file" id="csvFile" accept=".csv" class="hidden">
                 </label>
                 <div id="manualDownloadLink" class="hidden text-xs text-red-600 bg-red-50 px-2 py-1 rounded">로드 실패</div>
-                <span class="hidden xl:inline text-[11px] text-gray-400 whitespace-nowrap pl-1" title="코드 업데이트: 2026-12-01 15:36 (KST) · 기반: Variable-Weighted DSS V1.0.8">V1.0.3 · 2026-12-01 15:36</span>
+                <span class="hidden xl:inline text-[11px] text-gray-400 whitespace-nowrap pl-1" title="코드 업데이트: 2026-12-02 08:51 (KST) · 기반: Variable-Weighted DSS V1.0.8">V1.0.4 · 2026-12-02 08:51</span>
             </div>
         </div>
     </header>
@@ -342,12 +383,12 @@
 
                 <!-- 연도별 성과 분석 테이블 -->
                 <div id="annualMetricsArea" class="panel">
-                    <h3 class="panel-h">연도별 성과</h3>
-                    <div class="overflow-x-auto"><table class="tbl text-right"><thead><tr><th class="py-2 px-3 text-center">연도</th><th class="py-2 px-2 text-right">시작 자산 ($)</th><th class="py-2 px-2 text-right">종료 자산 ($)</th><th class="py-2 px-2 text-right">수익률</th><th class="py-2 px-2 text-right">MDD</th><th class="py-2 px-2 text-right">실현수익 ($)</th><th class="py-2 px-2 text-right">인출액 ($)</th><th class="py-2 px-2 text-right">인출/수익</th></tr></thead><tbody id="annualMetricsTableBody"></tbody></table></div>
+                    <h3 class="panel-h">연도별 성과 <small>수익률 막대: 연한 막대 = 기간 중 최고, 진한 막대 = 최종 · 모든 연도 같은 눈금 · MDD에 마우스를 올리면 고점·저점 날짜</small></h3>
+                    <div class="overflow-x-auto"><table class="tbl tbl-annual text-right"><thead><tr><th class="py-2.5 px-3 text-left">연도</th><th class="py-2.5 px-3 text-right">시작 자산 ($)</th><th class="py-2.5 px-3 text-right">종료 자산 ($)</th><th class="py-2.5 px-3 text-right" title="연말 기준 수익률 / 그해 중 최고 수익률(시작 자산 대비)">수익률 <span class="font-normal text-gray-400">(기간 중 최고)</span></th><th class="py-2.5 px-3 text-right">MDD</th><th class="py-2.5 px-3 text-right">실현수익 ($)</th><th class="py-2.5 px-3 text-right">인출액 ($)</th><th class="py-2.5 px-3 text-right">인출 / 수익</th></tr></thead><tbody id="annualMetricsTableBody"></tbody></table></div>
                 </div>
 
                 <!-- 월별 수익률 히트맵 -->
-                <div id="monthlyHeatmapArea" class="panel"><h3 class="panel-h">월별 수익률</h3><div class="overflow-x-auto"><table class="tbl text-center"><thead><tr><th class="py-2 px-2 border-r border-gray-200">연도</th><th class="py-2 px-1">1월</th><th class="py-2 px-1">2월</th><th class="py-2 px-1">3월</th><th class="py-2 px-1">4월</th><th class="py-2 px-1">5월</th><th class="py-2 px-1">6월</th><th class="py-2 px-1">7월</th><th class="py-2 px-1">8월</th><th class="py-2 px-1">9월</th><th class="py-2 px-1">10월</th><th class="py-2 px-1">11월</th><th class="py-2 px-1">12월</th><th class="py-2 px-2 border-l border-gray-200">연간</th></tr></thead><tbody id="monthlyHeatmapBody"></tbody></table></div></div>
+                <div id="monthlyHeatmapArea" class="panel"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="panel-h" style="margin-bottom:0">월별 수익률</h3><div class="hm-legend" aria-hidden="true"><span>−15%</span><span class="hm-scale"></span><span>+15%</span></div></div><div class="overflow-x-auto"><table class="tbl tbl-hm text-center"><thead><tr><th class="py-2 px-2 text-left border-r border-gray-200" style="width:64px">연도</th><th class="py-2 px-1">1월</th><th class="py-2 px-1">2월</th><th class="py-2 px-1">3월</th><th class="py-2 px-1">4월</th><th class="py-2 px-1">5월</th><th class="py-2 px-1">6월</th><th class="py-2 px-1">7월</th><th class="py-2 px-1">8월</th><th class="py-2 px-1">9월</th><th class="py-2 px-1">10월</th><th class="py-2 px-1">11월</th><th class="py-2 px-1">12월</th><th class="py-2 px-2 border-l border-gray-200">연간</th></tr></thead><tbody id="monthlyHeatmapBody"></tbody></table></div></div>
 
                 <!-- 반영률 차트 -->
                 <div class="panel" id="rateChartContainer"><h3 class="panel-h">반영률 · 인출률 추이</h3><div class="relative h-[280px]"><canvas id="rateChart"></canvas></div></div>
@@ -381,9 +422,12 @@
 
                 <!-- 일별 거래 내역 -->
                 <div class="panel" id="tableContainer">
-                    <h3 class="panel-h">일별 거래 내역 <small>표 안에서 스크롤 · 머리글 고정</small></h3>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="panel-h" style="margin-bottom:0">일별 거래 내역 <small id="logRowCount"></small></h3>
+                        <label class="flex items-center gap-2 text-[12.5px] font-semibold text-gray-600 cursor-pointer select-none"><input type="checkbox" id="logEventsOnly" onchange="applyLogFilter()" class="chk save-target">매매·인출·리밸런싱 있는 날만 보기</label>
+                    </div>
                     <div class="scroll-box">
-                    <table class="tbl text-right"><thead><tr><th class="py-2.5 px-3 text-center sticky left-0 border-r border-gray-200">날짜</th><th class="py-2.5 px-2 text-right">종가</th><th class="py-2.5 px-2 text-right">등락</th><th class="py-2.5 px-2 text-center">모드</th><th class="py-2.5 px-2 text-right">투자금</th><th class="py-2.5 px-2 text-right">매수여력</th><th class="py-2.5 px-2 text-center" style="color:#1D4ED8">매수량</th><th class="py-2.5 px-2 text-center">슬롯</th><th class="py-2.5 px-2" style="color:#1D4ED8">매도목표가</th><th class="py-2.5 px-2 text-center" style="color:#B91C1C">매도일</th><th class="py-2.5 px-2 text-center" style="color:#4338CA">인출금</th><th class="py-2.5 px-2" style="color:var(--ink)">평가액</th><th class="py-2.5 px-2">예수금</th><th class="py-2.5 px-2 cash-col hidden" style="color:var(--brand)">별도현금</th><th class="py-2.5 px-2 text-center cash-col hidden" style="color:var(--brand)">리밸런싱</th><th class="py-2.5 px-2">실현수익</th><th class="py-2.5 px-2">보유</th><th class="py-2.5 px-2 text-right border-l border-gray-200">DD</th></tr></thead><tbody id="logTableBody" class="text-gray-700"></tbody></table>
+                    <table class="tbl tbl-log text-right"><thead><tr><th class="py-2.5 px-3 text-center sticky left-0 border-r border-gray-200">날짜</th><th class="py-2.5 px-2 text-right">종가</th><th class="py-2.5 px-2 text-right">등락</th><th class="py-2.5 px-2 text-center">모드</th><th class="py-2.5 px-2 text-right">투자금</th><th class="py-2.5 px-2 text-right">매수여력</th><th class="py-2.5 px-2 text-center" style="color:#1D4ED8">매수량</th><th class="py-2.5 px-2 text-center">슬롯</th><th class="py-2.5 px-2" style="color:#1D4ED8">매도목표가</th><th class="py-2.5 px-2 text-center" style="color:#B91C1C">매도일</th><th class="py-2.5 px-2 text-center" style="color:#4338CA">인출금</th><th class="py-2.5 px-2" style="color:var(--ink)">평가액</th><th class="py-2.5 px-2">예수금</th><th class="py-2.5 px-2 cash-col hidden" style="color:var(--brand)">별도현금</th><th class="py-2.5 px-2 text-center cash-col hidden" style="color:var(--brand)">리밸런싱</th><th class="py-2.5 px-2">실현수익</th><th class="py-2.5 px-2">보유</th><th class="py-2.5 px-2 text-right border-l border-gray-200">DD</th></tr></thead><tbody id="logTableBody" class="text-gray-700"></tbody></table>
                     </div>
                 </div>
             </div>
@@ -1494,13 +1538,23 @@
             if (!history||history.length===0) return [];
             let annual=[], currentYear=history[0].date.getFullYear(), yearData=[];
             let startValue=initialCapital, startCP=0, startCW=0;
+            const idxOf = new Map(history.map((h,i)=>[h,i])); // 거래일 수 계산용
             function pushYear(data, year) {
                 const end=data[data.length-1];
                 const totalReturn=((end.val-startValue)/startValue)*100;
                 let maxPeak=startValue, mdd=0;
                 data.forEach(d=>{ if(d.val>maxPeak) maxPeak=d.val; const dd=((d.val-maxPeak)/maxPeak)*100; if(dd<mdd) mdd=dd; });
                 const arProfit=end.profit-startCP, aw=end.cumulativeWithdrawal-startCW;
-                annual.push({year, startValue, endValue:end.val, annualReturn:totalReturn, annualMDD:mdd,
+                // MDD 구간 정보 (표시용): 고점·저점·회복일과 거래일 인덱스
+                const i0 = idxOf.get(data[0]);
+                let pk=startValue, pkDate=null, pkIdx=i0-1, ddMin=0, mddPeak=startValue, mddPeakDate=null, mddPeakIdx=i0-1, mddTrough=startValue, mddTroughDate=null, mddTroughIdx=null;
+                data.forEach((d,k)=>{ if(d.val>pk){ pk=d.val; pkDate=d.date; pkIdx=i0+k; } const dd=(d.val-pk)/pk; if(dd<ddMin){ ddMin=dd; mddPeak=pk; mddPeakDate=pkDate; mddPeakIdx=pkIdx; mddTrough=d.val; mddTroughDate=d.date; mddTroughIdx=i0+k; } });
+                let mddRecoverDate=null, mddRecoverIdx=null;
+                if (mddTroughIdx!==null) { for (let j=mddTroughIdx+1;j<history.length;j++) if (history[j].val>=mddPeak) { mddRecoverDate=history[j].date; mddRecoverIdx=j; break; } }
+                let maxVal=-Infinity, maxDate=null;
+                data.forEach(d=>{ if(d.val>maxVal){ maxVal=d.val; maxDate=d.date; } });
+                const maxReturn=((maxVal-startValue)/startValue)*100;
+                annual.push({year, startValue, endValue:end.val, annualReturn:totalReturn, annualMDD:mdd, maxValue:maxVal, maxDate, maxReturn, mddPeak, mddPeakDate, mddTrough, mddTroughDate, mddRecoverDate, mddPeakIdx, mddTroughIdx, mddRecoverIdx, lastIdx:history.length-1,
                     annualRealizedProfit:arProfit, cumulativeWithdrawal:aw,
                     withdrawalRatioVsProfit: arProfit>0?(aw/arProfit)*100:0});
                 startValue=end.val; startCP=end.profit; startCW=end.cumulativeWithdrawal;
@@ -1535,24 +1589,37 @@
 
         function drawMonthlyHeatmap(md) {
             const tbody=document.getElementById('monthlyHeatmapBody'); tbody.innerHTML='';
-            Object.keys(md).sort((a,b)=>b-a).forEach(year=>{
-                const row=document.createElement('tr'); row.className="border-b hover:bg-gray-50";
-                let html=`<td class="py-2 px-2 font-bold border-r text-gray-800 bg-gray-50">${year}</td>`;
-                for(let m=1;m<=12;m++){
-                    const ret=md[year][m]; let txt="-",bg="";
-                    if(ret!==undefined){
-                        txt=ret.toFixed(1)+"%";
-                        if(ret>0){const a=Math.min(ret/15,1);bg=`background:rgba(239,68,68,${a*.5});color:#991b1b;`;}
-                        else if(ret<0){const a=Math.min(Math.abs(ret)/15,1);bg=`background:rgba(59,130,246,${a*.5});color:#1e40af;`;}
-                        else bg=`background:#f3f4f6;color:#374151;`;
-                    }
-                    html+=`<td class="py-2 px-1 text-[11px] heatmap-cell" style="${bg}">${txt}</td>`;
-                }
-                const ytd=md[year]['YTD']; let ys="font-weight:bold;",yt="-";
-                if(ytd!==undefined){yt=ytd.toFixed(1)+"%"; if(ytd>0)ys+="color:#dc2626;"; else if(ytd<0)ys+="color:#2563eb;"; else ys+="color:#374151;";}
-                html+=`<td class="py-2 px-2 border-l" style="${ys}">${yt}</td>`;
-                row.innerHTML=html; tbody.appendChild(row);
+            const tile = (ret, strong) => {
+                if (ret===undefined) return `<span class="hm-tile hm-empty">·</span>`;
+                const a = Math.min(Math.abs(ret)/15, 1);
+                let bg, fg;
+                if (ret>0)      { bg=`rgba(220,38,38,${(0.08+a*0.82).toFixed(3)})`; fg = a>0.5 ? '#fff' : '#991B1B'; }
+                else if (ret<0) { bg=`rgba(37,99,235,${(0.08+a*0.82).toFixed(3)})`; fg = a>0.5 ? '#fff' : '#1E3A8A'; }
+                else            { bg='#F1F3F5'; fg='#4B5563'; }
+                return `<span class="hm-tile${strong?' hm-strong':''}" style="background:${bg};color:${fg}">${ret>0?'+':''}${ret.toFixed(1)}%</span>`;
+            };
+            const years = Object.keys(md).sort((a,b)=>b-a);
+            let html = '';
+            years.forEach(year=>{
+                html += `<tr><td class="py-1 px-2 text-left font-bold text-[13px] border-r border-gray-200">${year}</td>`;
+                for (let m=1;m<=12;m++) html += `<td class="p-[2px] heatmap-cell">${tile(md[year][m])}</td>`;
+                html += `<td class="p-[2px] pl-2 border-l border-gray-200">${tile(md[year]['YTD'], true)}</td></tr>`;
             });
+            // 월별 평균 · 상승 비율
+            let avgRow = `<tr class="total-row"><td class="py-2 px-2 text-left font-bold border-r border-gray-200">평균</td>`;
+            let winRow = `<tr class="total-row"><td class="py-1.5 px-2 text-left font-semibold text-gray-500 border-r border-gray-200">상승 비율</td>`;
+            const colStat = key => {
+                const v = years.map(y=>md[y][key]).filter(x=>x!==undefined);
+                return v.length ? { avg: v.reduce((s,x)=>s+x,0)/v.length, win: v.filter(x=>x>0).length/v.length*100, n: v.length } : null;
+            };
+            for (let m=1;m<=13;m++) {
+                const st = colStat(m===13 ? 'YTD' : m);
+                const bl = m===13 ? ' border-l border-gray-200' : '';
+                if (!st) { avgRow += `<td class="${bl}">-</td>`; winRow += `<td class="${bl}">-</td>`; continue; }
+                avgRow += `<td class="py-2 px-1 font-bold ${st.avg>=0?'text-red-600':'text-blue-700'}${bl}">${st.avg>0?'+':''}${st.avg.toFixed(1)}%</td>`;
+                winRow += `<td class="py-1.5 px-1 text-gray-500 text-[11px]${bl}" title="${st.n}개 중">${st.win.toFixed(0)}%</td>`;
+            }
+            tbody.innerHTML = html + avgRow + '</tr>' + winRow + '</tr>';
         }
 
         // ===== UI 표시 =====
@@ -1575,7 +1642,7 @@
             document.getElementById('resAvgLoss').innerText = `-${formatNum(stats.avgLossPct)}%`;
             
             drawCashCompare(result, baseline);
-            drawAnnualMetrics(calculateAnnualMetrics(history, startVal));
+            drawAnnualMetrics(calculateAnnualMetrics(history, startVal), stats.mdd, history);
             drawChart(history, dds);
             drawRateChart(history);
             drawSlotMetrics(slotStats, params.sfSplit, params.agSplit);
@@ -1699,23 +1766,94 @@
             }
         }
 
-        function drawAnnualMetrics(am) {
+        function drawAnnualMetrics(am, totalMdd, history) {
             const tbody=document.getElementById('annualMetricsTableBody'); tbody.innerHTML='';
+            if (!am || am.length===0) return;
+            // 수익률 막대: 모든 연도가 같은 눈금(0 기준선). 연한 막대 = 기간 중 최고, 진한 막대 = 최종 수익률
+            const posMax = Math.max(0, ...am.map(m=>Math.max(m.annualReturn, m.maxReturn)));
+            const negMax = Math.max(0, ...am.map(m=>-Math.min(m.annualReturn, m.maxReturn)));
+            const RBAR_W = 150, span = Math.max(posMax + negMax, 1e-9);
+            const zeroX = RBAR_W * negMax / span;
+            const rbar = m => {
+                const seg = (v, cls, color) => {
+                    if (!v) return '';
+                    const w = Math.abs(v) / span * RBAR_W;
+                    const left = v >= 0 ? zeroX : zeroX - w;
+                    return `<span class="${cls}" style="left:${left.toFixed(1)}px;width:${Math.max(w,1).toFixed(1)}px;${color?`background:${color}`:''}"></span>`;
+                };
+                return `<span class="rbar" style="width:${RBAR_W}px" aria-hidden="true">`
+                    + seg(m.maxReturn, 'rbar-max')
+                    + seg(m.annualReturn, 'rbar-fin', m.annualReturn>=0 ? '#EF4444' : '#3B82F6')
+                    + `<span class="rbar-zero" style="left:${zeroX.toFixed(1)}px"></span></span>`;
+            };
+            const maxMdd = Math.max(...am.map(m=>Math.abs(m.annualMDD)), 1e-9);
+            const MBAR_W = 80;
+            const fd = d => d ? d.toISOString().slice(0,10) : '';
+            // 기간은 모두 거래일 기준 (일별 거래 내역의 행 수)
+            const mddTip = (label, mdd, peak, peakDate, trough, troughDate, recDate, pkIdx, trIdx, recIdx, lastIdx, year) => {
+                if (!(mdd < 0)) return `${label} 하락 구간 없음`;
+                const down = trIdx - pkIdx;
+                let rec;
+                if (recDate) {
+                    const nextYear = year && recDate.getFullYear() > year ? ' (해를 넘겨 회복)' : '';
+                    rec = `회복: ${fd(recDate)}${nextYear}\n`
+                        + `   고점 → 회복 ${(recIdx - pkIdx).toLocaleString()}거래일  (저점 → 회복 ${(recIdx - trIdx).toLocaleString()}거래일)`;
+                } else {
+                    rec = `회복: 미회복 — 백테스트 종료일까지 고점 후 ${(lastIdx - pkIdx).toLocaleString()}거래일 경과`;
+                }
+                return `${label} MDD ${formatNum(mdd)}%\n`
+                    + `고점: ${peakDate ? fd(peakDate) : '시작 시점'}  ($${formatNum(peak,0)})\n`
+                    + `저점: ${fd(troughDate)}  ($${formatNum(trough,0)})  · 고점 → 저점 ${down.toLocaleString()}거래일\n`
+                    + rec;
+            };
+            const mbar = v => v < 0 ? `<span class="mbar" style="width:${MBAR_W}px"><span style="width:${Math.max(Math.abs(v)/maxMdd*MBAR_W,1).toFixed(1)}px"></span></span>` : `<span class="mbar" style="width:${MBAR_W}px"></span>`;
+            const bar = (v, max, color) => `<span class="bar-track"><span class="bar-fill" style="width:${Math.min(Math.abs(v)/max*100,100).toFixed(1)}%;background:${color}"></span></span>`;
+            const sign = v => v>0 ? '+' : '';
+            const ratioCell = r => {
+                const cls = r>0&&r<=100 ? 'text-purple-700 font-semibold' : (r>100 ? 'text-red-700 font-bold' : 'text-gray-300');
+                return `<td class="py-2.5 px-3 text-right ${cls}">${r>0?formatNum(r,1)+'%':'-'}</td>`;
+            };
+            let rows = '';
             am.forEach(m=>{
-                const rc=m.annualReturn>=0?'text-red-600 font-bold':'text-blue-600 font-bold';
-                const mc=m.annualMDD>=0?'text-gray-600':'text-blue-600 font-bold';
-                const pc=m.annualRealizedProfit>=0?'text-red-600 font-bold':'text-blue-600 font-bold';
-                const wc=m.withdrawalRatioVsProfit>0&&m.withdrawalRatioVsProfit<=100?'text-purple-700 font-bold':(m.withdrawalRatioVsProfit>100?'text-red-700 font-bold':'text-gray-400');
-                tbody.innerHTML+=`<tr class="hover:bg-gray-50 transition-colors border-b border-gray-100">
-                    <td class="py-2 px-3 text-center font-bold">${m.year}</td>
-                    <td class="py-2 px-2 text-right">${formatNum(m.startValue,0)}</td>
-                    <td class="py-2 px-2 text-right">${formatNum(m.endValue,0)}</td>
-                    <td class="py-2 px-2 text-right ${rc}">${formatNum(m.annualReturn)}%</td>
-                    <td class="py-2 px-2 text-right ${mc}">${formatNum(m.annualMDD)}%</td>
-                    <td class="py-2 px-2 text-right ${pc}">${formatNum(m.annualRealizedProfit,0)}</td>
-                    <td class="py-2 px-2 text-right text-green-600 font-bold">${formatNum(m.cumulativeWithdrawal)}</td>
-                    <td class="py-2 px-2 text-right ${wc}">${formatNum(m.withdrawalRatioVsProfit)}%</td></tr>`;
+                const up = m.annualReturn>=0;
+                const rc = up ? 'text-red-600' : 'text-blue-700';
+                const pc = m.annualRealizedProfit>=0 ? 'text-red-600' : 'text-blue-700';
+                rows += `<tr>
+                    <td class="py-2.5 px-3 text-left font-bold text-[13px]">${m.year}</td>
+                    <td class="py-2.5 px-3 text-right text-gray-500">${formatNum(m.startValue,0)}</td>
+                    <td class="py-2.5 px-3 text-right font-semibold">${formatNum(m.endValue,0)}</td>
+                    <td class="py-2.5 px-3 text-right"><div class="cell-bar">${rbar(m)}<span class="ret-num font-bold ${rc}">${sign(m.annualReturn)}${formatNum(m.annualReturn)}%</span><span class="max-ret" title="기간 중 최고 수익률 (최고 자산일 ${m.maxDate?m.maxDate.toISOString().slice(5,10).replace('-','/'):'-'}, 시작 자산 대비)">최고 ${sign(m.maxReturn)}${formatNum(m.maxReturn,1)}%</span></div></td>
+                    <td class="py-2.5 px-3 text-right cursor-help" title="${mddTip(m.year+'년', m.annualMDD, m.mddPeak, m.mddPeakDate, m.mddTrough, m.mddTroughDate, m.mddRecoverDate, m.mddPeakIdx, m.mddTroughIdx, m.mddRecoverIdx, m.lastIdx, m.year)}"><div class="cell-bar" style="min-width:0">${mbar(m.annualMDD)}<span class="ret-num ${m.annualMDD<0?'text-blue-700 font-bold':'text-gray-400'}">${formatNum(m.annualMDD)}%</span></div></td>
+                    <td class="py-2.5 px-3 text-right font-semibold ${pc}">${formatNum(m.annualRealizedProfit,0)}</td>
+                    <td class="py-2.5 px-3 text-right ${m.cumulativeWithdrawal>0?'text-green-600 font-bold':'text-gray-300'}">${m.cumulativeWithdrawal>0?formatNum(m.cumulativeWithdrawal):'-'}</td>
+                    ${ratioCell(m.withdrawalRatioVsProfit)}</tr>`;
             });
+            // 전체 기간 합계 행
+            const first=am[0], last=am[am.length-1];
+            const totRet = first.startValue>0 ? (last.endValue/first.startValue-1)*100 : 0;
+            const totProfit = am.reduce((s,m)=>s+m.annualRealizedProfit,0);
+            const totW = am.reduce((s,m)=>s+m.cumulativeWithdrawal,0);
+            const totRatio = totProfit>0 ? totW/totProfit*100 : 0;
+            const peak = am.reduce((b,m)=> m.maxValue>b.v ? {v:m.maxValue,d:m.maxDate} : b, {v:-Infinity,d:null});
+            const totMax = first.startValue>0 ? (peak.v/first.startValue-1)*100 : 0;
+            let totalTip = '전체 기간 MDD';
+            if (history && history.length) {
+                let pk=first.startValue, pkD=null, pkI=-1, mn=0, P=pk, PD=null, PI=-1, T=pk, TD=null, TI=null;
+                history.forEach((h,i)=>{ if(h.val>pk){pk=h.val;pkD=h.date;pkI=i;} const dd=(h.val-pk)/pk; if(dd<mn){mn=dd;P=pk;PD=pkD;PI=pkI;T=h.val;TD=h.date;TI=i;} });
+                let R=null, RI=null; if (TI!==null) { for (let j=TI+1;j<history.length;j++) if (history[j].val>=P) { R=history[j].date; RI=j; break; } }
+                totalTip = mddTip('전체 기간', mn*100, P, PD, T, TD, R, PI, TI, RI, history.length-1, null);
+            }
+            const mddTxt = totalMdd!==undefined ? `${formatNum(totalMdd)}%` : `${formatNum(Math.min(...am.map(m=>m.annualMDD)))}%`;
+            rows += `<tr class="total-row">
+                <td class="py-2.5 px-3 text-left font-bold">전체 <span class="font-normal text-gray-500 text-[11px]">${first.year}–${last.year}</span></td>
+                <td class="py-2.5 px-3 text-right text-gray-500">${formatNum(first.startValue,0)}</td>
+                <td class="py-2.5 px-3 text-right font-bold">${formatNum(last.endValue,0)}</td>
+                <td class="py-2.5 px-3 text-right"><div class="cell-bar"><span class="ret-num font-bold ${totRet>=0?'text-red-600':'text-blue-700'}">${sign(totRet)}${formatNum(totRet,0)}%</span><span class="max-ret" title="전체 기간 중 최고 수익률 (최고 자산일 ${peak.d?peak.d.toISOString().slice(0,10):'-'}, 시작 자산 대비)">최고 ${sign(totMax)}${formatNum(totMax,0)}%</span></div></td>
+                <td class="py-2.5 px-3 text-right font-bold text-blue-700 cursor-help" title="${totalTip}">${mddTxt}</td>
+                <td class="py-2.5 px-3 text-right font-bold ${totProfit>=0?'text-red-600':'text-blue-700'}">${formatNum(totProfit,0)}</td>
+                <td class="py-2.5 px-3 text-right ${totW>0?'text-green-600 font-bold':'text-gray-300'}">${totW>0?formatNum(totW):'-'}</td>
+                ${ratioCell(totRatio)}</tr>`;
+            tbody.innerHTML = rows;
         }
 
         // ===== X축 날짜 눈금 (기간에 따라 연/분기/월 단위) =====
@@ -1810,54 +1948,63 @@
             const tbody=document.getElementById('logTableBody');
             const showCash = history.some(h=>h.extCash!==undefined);
             document.querySelectorAll('th.cash-col').forEach(th=>th.classList.toggle('hidden', !showCash));
+            let evCount = 0;
             tbody.innerHTML = history.map((h,i)=>{
+                const ra = h.rebalAmount || 0, rp = h.rebalPlanned || 0;
+                const isEvent = h.buyQty>0 || h.sold || h.withdrawnAmount>0 || ra!==0 || rp!==0;
+                if (isEvent) evCount++;
+                const monthStart = i>0 && h.date.getMonth()!==history[i-1].date.getMonth();
                 let cashCells = '';
                 if (showCash) {
-                    const ra = h.rebalAmount || 0, rp = h.rebalPlanned || 0;
-                    let rTxt = ra > 0 ? `<span class="text-teal-700 font-bold" title="전일 장 마감 후 산출 → 오늘 반영: DSS 예수금 → 별도현금">→현금 ${formatNum(ra,0)}</span>`
-                             : ra < 0 ? `<span class="text-orange-600 font-bold" title="전일 장 마감 후 산출 → 오늘 반영: 별도현금 → DSS 예수금">→DSS ${formatNum(-ra,0)}</span>` : '';
-                    if (rp !== 0) rTxt += `${rTxt ? '<br>' : ''}<span class="text-gray-400 text-[10px]" title="오늘 장 마감 후 산출, 다음 거래일에 반영">산출 ${rp > 0 ? '→현금' : '→DSS'} ${formatNum(Math.abs(rp),0)}</span>`;
-                    if (!rTxt) rTxt = '<span class="text-gray-300">-</span>';
-                    cashCells = `<td class="py-2 px-2 text-right text-teal-700 font-mono" title="총자산 대비 ${h.cashWeight!==undefined?formatNum(h.cashWeight,1):'-'}%">${formatNum(h.extCash||0,0)}</td><td class="py-2 px-2 text-center text-[11px] ${ra!==0?'bg-teal-50/50':''}">${rTxt}</td>`;
+                    let rTxt = ra > 0 ? `<span class="pill pill-cash" title="전일 장 마감 후 산출 → 오늘 반영: DSS 예수금 → 별도현금">→현금 ${formatNum(ra,0)}</span>`
+                             : ra < 0 ? `<span class="pill pill-dss" title="전일 장 마감 후 산출 → 오늘 반영: 별도현금 → DSS 예수금">→DSS ${formatNum(-ra,0)}</span>` : '';
+                    if (rp !== 0) rTxt += `${rTxt ? '<br>' : ''}<span class="text-gray-400 text-[10.5px]" title="오늘 장 마감 후 산출, 다음 거래일에 반영">산출 ${rp > 0 ? '→현금' : '→DSS'} ${formatNum(Math.abs(rp),0)}</span>`;
+                    if (!rTxt) rTxt = '<span class="text-gray-300">·</span>';
+                    cashCells = `<td class="py-2 px-2 text-right" style="color:var(--brand)" title="총자산 대비 ${h.cashWeight!==undefined?formatNum(h.cashWeight,1):'-'}%">${formatNum(h.extCash||0,0)}</td><td class="py-1.5 px-2 text-center">${rTxt}</td>`;
                 }
                 const ds=h.date.toISOString().slice(0,10);
                 let pd=2; if(h.date>=DECIMAL_4_START&&h.date<=DECIMAL_4_END) pd=4;
-                const mc=h.mode==='AG'?'text-red-500 font-bold':'text-blue-500 font-bold';
-                const portTxt = h.newPort ? `<span class="text-blue-600 font-bold">#${h.newPort.slot + 1}</span>` : `<span class="text-gray-500">${h.cnt}개</span>`;
-                
-                const partialBadge = h.isPartialBuy ? `<span class="text-[9px] text-red-500 ml-0.5 cursor-help" title="예수금 부족으로 인한 불완전 매수">⚠️</span>` : '';
-                const bc = h.buyQty > 0 ? (h.isPartialBuy ? 'bg-orange-50 font-bold text-orange-600' : 'bg-blue-50 font-bold text-blue-600') : 'text-gray-300';
-                const buyQtyText = h.buyQty > 0 ? `${h.buyQty}${partialBadge}` : '-';
-
-                let sds='-';
-                if(h.newPort){sds=h.newPort.sellDate?`<span class="text-red-600 font-bold">${h.newPort.sellDate.toISOString().slice(0,10)}</span>`:'<span class="text-gray-400 text-[10px]">보유중</span>';}
+                const modePill = (h.mode==='AG'||h.mode==='공세') ? `<span class="pill pill-ag">${h.mode}</span>` : `<span class="pill pill-sf">${h.mode}</span>`;
+                const portTxt = h.newPort ? `<span class="font-bold text-blue-700">#${h.newPort.slot + 1}</span>` : `<span class="text-gray-400">${h.cnt}개</span>`;
+                const buyTxt = h.buyQty > 0
+                    ? (h.isPartialBuy ? `<span class="pill pill-partial" title="예수금 부족으로 인한 불완전 매수">${h.buyQty} ⚠</span>` : `<span class="pill pill-buy">${h.buyQty}</span>`)
+                    : '<span class="text-gray-300">·</span>';
+                let sds='<span class="text-gray-300">·</span>';
+                if(h.newPort){sds=h.newPort.sellDate?`<span class="text-red-600 font-semibold">${h.newPort.sellDate.toISOString().slice(0,10)}</span>`:'<span class="pill pill-hold">보유중</span>';}
                 let ps=0; if(h.date>=DECIMAL_4_START&&h.date<=DECIMAL_4_END) ps=2;
-                const was=h.withdrawnAmount>0?formatNum(h.withdrawnAmount,ps):'-';
-                const wc=h.withdrawnAmount>0?'font-bold text-indigo-700 bg-indigo-50/50':'text-gray-400';
-                const dc=h.dd<0?'text-blue-600':'text-gray-300';
-                const ts=h.targetSell>0?formatNum(h.targetSell,pd):'-';
+                const was=h.withdrawnAmount>0?`<span class="font-bold text-indigo-700">${formatNum(h.withdrawnAmount,ps)}</span>`:'<span class="text-gray-300">·</span>';
+                const ts=h.targetSell>0?formatNum(h.targetSell,pd):'<span class="text-gray-300">·</span>';
                 let cr=0; if(i>0){const pc=history[i-1].close;cr=((h.close-pc)/pc)*100;}
-                const cc=cr>=0?'text-red-600':'text-blue-600';
-                const cs=cr>=0?'+':'';
-                const prc=h.profit>=0?'text-red-600':'text-blue-600';
-                return `<tr class="hover:bg-gray-50 border-b border-gray-100">
-                    <td class="py-2 px-2 text-center text-xs text-gray-500 sticky left-0 bg-white border-r border-gray-100">${ds}</td>
-                    <td class="py-2 px-2 text-right font-medium text-gray-700">${formatNum(h.close,pd)}</td>
+                const cc=cr>0?'text-red-600':(cr<0?'text-blue-700':'text-gray-400');
+                const cs=cr>0?'+':'';
+                const prc=h.profit>=0?'text-red-600':'text-blue-700';
+                const ddCls = h.dd<0 ? 'text-blue-700' : 'text-gray-300';
+                const ddBar = h.dd<0 ? `<span class="dd-bar" style="width:${Math.min(Math.abs(h.dd),60)/60*28}px"></span>` : '';
+                return `<tr${isEvent?' data-ev="1"':''}${monthStart?' class="mstart"':''}>
+                    <td class="py-2 px-3 text-center text-gray-600 sticky left-0 bg-white border-r border-gray-100">${ds}</td>
+                    <td class="py-2 px-2 text-right font-semibold">${formatNum(h.close,pd)}</td>
                     <td class="py-2 px-2 text-right text-[11px] ${cc}">${cs}${formatNum(cr)}%</td>
-                    <td class="py-2 px-2 text-center text-xs ${mc}">${h.mode}</td>
-                    <td class="py-2 px-2 text-right text-gray-600 font-mono">${formatNum(h.capital,0)}</td>
-                    <td class="py-2 px-2 text-right text-gray-400 font-mono">${formatNum(h.bp,0)}</td>
-                    <td class="py-2 px-2 text-center ${bc}">${buyQtyText}</td>
-                    <td class="py-2 px-2 text-center bg-gray-50">${portTxt}</td>
-                    <td class="py-2 px-2 text-right text-blue-600 bg-blue-50/50 text-[11px]">${ts}</td>
-                    <td class="py-2 px-2 text-center bg-red-50/50">${sds}</td>
-                    <td class="py-2 px-2 text-right ${wc}">${was}</td>
-                    <td class="py-2 px-2 text-right font-bold text-gray-800">${formatNum(h.val,0)}</td>
-                    <td class="py-2 px-2 text-right text-gray-400 font-mono">${formatNum(h.cash,0)}</td>${cashCells}
+                    <td class="py-2 px-2 text-center">${modePill}</td>
+                    <td class="py-2 px-2 text-right text-gray-700">${formatNum(h.capital,0)}</td>
+                    <td class="py-2 px-2 text-right text-gray-400">${formatNum(h.bp,0)}</td>
+                    <td class="py-2 px-2 text-center">${buyTxt}</td>
+                    <td class="py-2 px-2 text-center">${portTxt}</td>
+                    <td class="py-2 px-2 text-right text-blue-700/80 text-[11.5px]">${ts}</td>
+                    <td class="py-2 px-2 text-center text-[11.5px]">${sds}</td>
+                    <td class="py-2 px-2 text-right">${was}</td>
+                    <td class="py-2 px-2 text-right font-bold">${formatNum(h.val,0)}</td>
+                    <td class="py-2 px-2 text-right text-gray-400">${formatNum(h.cash,0)}</td>${cashCells}
                     <td class="py-2 px-2 text-right font-medium ${prc}">${formatNum(h.profit,0)}</td>
                     <td class="py-2 px-2 text-right text-gray-500">${formatNum(h.qty,0)}</td>
-                    <td class="py-2 px-2 text-right ${dc} border-l border-gray-100">${formatNum(h.dd)}%</td></tr>`;
+                    <td class="py-2 px-3 text-right ${ddCls} border-l border-gray-100"><span class="inline-flex items-center justify-end gap-1.5">${ddBar}${formatNum(h.dd)}%</span></td></tr>`;
             }).join('');
+            const cnt = document.getElementById('logRowCount');
+            if (cnt) cnt.textContent = `전체 ${history.length.toLocaleString()}일 · 매매·인출·리밸런싱 ${evCount.toLocaleString()}일`;
+            applyLogFilter();
+        }
+        function applyLogFilter() {
+            const only = !!document.getElementById('logEventsOnly')?.checked;
+            document.getElementById('logTableBody')?.classList.toggle('only-ev', only);
         }
 
         function applyParams(p) {
