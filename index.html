@@ -1,461 +1,513 @@
 <!DOCTYPE html>
-<!-- Cash-Balanced DSS 백테스터 V1.0.2 | 코드 업데이트: 2026-12-01 15:10 (KST) | 기반: Variable-Weighted DSS 백테스터 V1.0.8 -->
+<!-- Cash-Balanced DSS 백테스터 V1.0.3 | 코드 업데이트: 2026-12-01 15:36 (KST) | 기반: Variable-Weighted DSS 백테스터 V1.0.8 -->
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cash-Balanced DSS 백테스터 V1.0.2</title>
+    <title>Cash-Balanced DSS 백테스터 V1.0.3</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- PapaParse (CSV Parser) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- Pretendard -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
-        body { font-family: 'Noto Sans KR', sans-serif; }
-        input[type=number]::-webkit-inner-spin-button, 
-        input[type=number]::-webkit-outer-spin-button { 
-            -webkit-appearance: none; margin: 0; 
+        :root {
+            --paper: #F2F4F6; --surface: #FFFFFF; --line: #DFE3E8; --line-soft: #EDF0F3;
+            --ink: #1C2733; --muted: #6B7785; --faint: #9AA4AF;
+            --brand: #0F4C5C; --brand-hover: #0B3A47; --brand-tint: #E6F0F2;
+            --sf: #2563EB; --ag: #DC2626;
         }
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
-        .tab-active { border-bottom: 2px solid #4f46e5; color: #4f46e5; font-weight: bold; }
-        .tab-inactive { color: #6b7280; }
-        .tab-inactive:hover { color: #374151; }
-        .heatmap-cell { transition: all 0.2s; }
-        .heatmap-cell:hover { transform: scale(1.1); z-index: 10; border: 1px solid #666; }
+        html { scroll-behavior: smooth; scroll-padding-top: 116px; }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }
+        body { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; background: var(--paper); color: var(--ink); font-feature-settings: 'tnum' 1; letter-spacing: -0.005em; }
+        table, input, .num { font-variant-numeric: tabular-nums; }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+        /* 입력칸 공통 */
+        .fld { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; padding: 4px 8px; font-size: 13px; color: var(--ink); text-align: right; transition: border-color .15s, box-shadow .15s; }
+        .fld:hover { border-color: #C6CDD5; }
+        .fld:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(15,76,92,.14); }
+        .fld:disabled { background: #F5F6F8; color: var(--faint); cursor: not-allowed; }
+        select.fld { text-align: left; padding-right: 4px; }
+        input[type=date].fld { text-align: left; padding: 3px 6px; font-size: 12px; }
+        .fld-sm { padding: 2px 4px; font-size: 12px; text-align: center; }
+        .lbl { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+        .chk { width: 15px; height: 15px; accent-color: var(--brand); cursor: pointer; }
+
+        /* 설정판: 얇은 선으로 나눈 한 장의 판 */
+        .board { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+        .board > .cell { background: var(--surface); padding: 16px 18px; }
+        .cell-h { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin-bottom: 14px; color: var(--ink); }
+        .cell-h .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+        .cell-h .n { color: var(--faint); font-weight: 600; font-size: 12px; }
+
+        /* 결과 섹션 */
+        .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
+        .panel-h { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: baseline; gap: 10px; }
+        .panel-h small { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+        /* KPI */
+        .kpi-main { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px 12px 0 0; overflow: hidden; }
+        .kpi-sub  { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px; overflow: hidden; margin-bottom: 20px; }
+        .kpi-main > div, .kpi-sub > div { background: var(--surface); min-width: 0; }
+        .kpi-main > div { padding: 14px 18px 16px; }
+        .kpi-sub > div { padding: 9px 12px 10px; }
+        .kpi-l { font-size: 12px; font-weight: 600; color: var(--muted); }
+        .kpi-v1 { font-size: 28px; font-weight: 800; line-height: 1.15; margin-top: 4px; letter-spacing: -0.02em; }
+        .kpi-v2 { font-size: 16px; font-weight: 700; margin-top: 2px; }
+        @media (max-width: 1024px) { .kpi-sub { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+        @media (max-width: 640px) { .kpi-main { grid-template-columns: repeat(2, minmax(0,1fr)); } .kpi-sub { grid-template-columns: repeat(2, minmax(0,1fr)); } .kpi-v1 { font-size: 22px; } }
+
+        /* 표 */
+        .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .tbl thead th { background: #F6F7F9; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+        .tbl tbody tr:hover { background: #F8FAFB; }
+        .scroll-box { max-height: 640px; overflow: auto; border: 1px solid var(--line-soft); border-radius: 8px; }
+        .scroll-box thead th { position: sticky; top: 0; z-index: 2; }
+        .scroll-box thead th.sticky { z-index: 3; }
+
+        /* 상단 바 · 탭 */
+        .topbar { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+        #tabBar { display: inline-flex; background: #EEF1F4; border-radius: 9px; padding: 3px; gap: 2px; }
+        #tabBar button { flex: none !important; padding: 6px 16px !important; border-radius: 7px; font-size: 13px; border: none !important; }
+        #tabBar .tab-active { background: #fff; color: var(--brand); font-weight: 700; box-shadow: 0 1px 2px rgba(28,39,51,.12); }
+        #tabBar .tab-inactive { color: var(--muted); font-weight: 500; }
+        #tabBar .tab-inactive:hover { color: var(--ink); }
+        .resnav { position: sticky; top: 57px; z-index: 30; background: var(--paper); padding: 8px 0; margin-bottom: 12px; }
+        @media (max-width: 767px) { .resnav { position: static; } }
+        #dbStatusBadge { white-space: nowrap; font-size: 13px !important; }
+        .resnav a { font-size: 12.5px; color: var(--muted); padding: 5px 10px; border-radius: 6px; white-space: nowrap; }
+        .resnav a:hover { background: #E6EAEE; color: var(--ink); }
+
+        .btn-primary { background: var(--brand); color: #fff; font-weight: 700; border-radius: 10px; transition: background .15s; }
+        .btn-primary:hover { background: var(--brand-hover); }
+        .btn-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 7px; font-size: 12.5px; font-weight: 600; padding: 5px 11px; transition: background .15s; }
+        .btn-ghost:hover { background: #F4F6F8; }
+        .kbd { font-size: 11px; border: 1px solid rgba(255,255,255,.4); border-radius: 4px; padding: 0 5px; margin-left: 8px; opacity: .8; font-weight: 500; }
+
+        .heatmap-cell { transition: transform 0.15s; }
+        .heatmap-cell:hover { transform: scale(1.08); position: relative; z-index: 10; outline: 1px solid #555; }
+        .custom-scrollbar::-webkit-scrollbar, .scroll-box::-webkit-scrollbar { width: 8px; height: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb, .scroll-box::-webkit-scrollbar-thumb { background: #C8CFD6; border-radius: 4px; }
 
         /* ===== 진행 상황 오버레이 ===== */
-        #optOverlay {
-            position: fixed; inset: 0;
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(4px);
-            z-index: 9999;
-            display: flex; align-items: center; justify-content: center;
-        }
+        #optOverlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); z-index: 9999; display: flex; align-items: center; justify-content: center; }
         #optOverlay.hidden { display: none; }
-        .progress-card {
-            background: #fff;
-            border-radius: 16px;
-            padding: 36px 48px;
-            min-width: 420px;
-            box-shadow: 0 25px 60px rgba(0,0,0,0.35);
-            text-align: center;
-        }
-        .progress-bar-track {
-            width: 100%; background: #e5e7eb;
-            border-radius: 9999px; height: 14px;
-            overflow: hidden; margin: 16px 0 10px;
-        }
-        .progress-bar-fill {
-            height: 100%; border-radius: 9999px;
-            background: linear-gradient(90deg, #6366f1, #8b5cf6);
-            transition: width 0.2s ease;
-            min-width: 4px;
-        }
+        .progress-card { background: #fff; border-radius: 14px; padding: 32px 44px; min-width: 400px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); text-align: center; }
+        .progress-bar-track { width: 100%; background: #E5E9ED; border-radius: 9999px; height: 10px; overflow: hidden; margin: 16px 0 10px; }
+        .progress-bar-fill { height: 100%; border-radius: 9999px; background: var(--brand); transition: width 0.2s ease; min-width: 4px; }
         @keyframes spin { to { transform: rotate(360deg); } }
-        .spinner {
-            width: 40px; height: 40px;
-            border: 4px solid #e0e7ff;
-            border-top-color: #6366f1;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin: 0 auto 16px;
-        }
+        .spinner { width: 36px; height: 36px; border: 4px solid var(--brand-tint); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+        details > summary { cursor: pointer; list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details[open] .chev { transform: rotate(90deg); }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800">
+<body>
 
     <!-- ===== 최적화 진행 오버레이 ===== -->
     <div id="optOverlay" class="hidden">
         <div class="progress-card">
             <div class="spinner"></div>
-            <p id="overlayTitle" class="text-lg font-bold text-gray-800 mb-1">최적화 진행 중…</p>
+            <p id="overlayTitle" class="text-lg font-bold mb-1">최적화 진행 중…</p>
             <p id="overlaySubtitle" class="text-sm text-gray-500 mb-1">잠시만 기다려 주세요.</p>
-            <div class="progress-bar-track">
-                <div id="overlayBar" class="progress-bar-fill" style="width:0%"></div>
-            </div>
+            <div class="progress-bar-track"><div id="overlayBar" class="progress-bar-fill" style="width:0%"></div></div>
             <div class="flex justify-between text-xs text-gray-400 px-1">
                 <span id="overlayCount">0 / 0</span>
-                <span id="overlayPct" class="font-bold text-indigo-600">0%</span>
+                <span id="overlayPct" class="font-bold" style="color:var(--brand)">0%</span>
             </div>
-            <p id="overlayValid" class="mt-3 text-sm font-bold text-green-600">조건 충족: 0개</p>
+            <p id="overlayValid" class="mt-3 text-sm font-bold text-green-700">조건 충족: 0개</p>
             <p id="overlayEta" class="mt-1 text-xs text-gray-400">예상 잔여 시간: 계산 중…</p>
         </div>
     </div>
 
-    <!-- 버전 정보 -->
-    <div class="absolute top-2 right-2 text-[10px] text-gray-400 font-mono select-none" title="코드 업데이트: 2026-12-01 15:10 (KST) · 기반: Variable-Weighted DSS V1.0.8">CB-DSS V1.0.2 · Updated 2026-12-01 15:10</div>
-
-    <div class="container mx-auto p-4 max-w-[1400px]">
-        <!-- 헤더 -->
-        <header class="mb-4 text-center">
-            <h1 class="text-3xl font-bold text-indigo-800 tracking-tight">💵 Cash-Balanced DSS 백테스터</h1>
-            <p class="text-sm text-gray-600 mt-2 font-medium">Variable-Weighted DSS + 현금비중 · 주기 리밸런싱 전략 시뮬레이션</p>
-            <div class="flex justify-center items-center gap-3 mt-3">
+    <!-- ===== 상단 바 ===== -->
+    <header class="topbar">
+        <div class="mx-auto max-w-[1440px] px-5 min-h-14 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="flex items-baseline gap-2 min-w-0">
+                <h1 class="text-[17px] font-extrabold tracking-tight whitespace-nowrap" style="color:var(--brand)">Cash-Balanced DSS</h1>
+                <span class="hidden md:inline text-xs text-gray-500 whitespace-nowrap">현금비중 · 주기 리밸런싱 백테스터</span>
+            </div>
+            <div id="tabBar" class="order-3 md:order-none mx-auto" role="tablist">
+                <button id="tabBtnBacktest" onclick="switchTab('backtest')" class="flex-1 py-3 text-center text-sm tab-active transition-colors">백테스트</button>
+                <button id="tabBtnOptimization" onclick="switchTab('optimization')" class="flex-1 py-3 text-center text-sm tab-inactive transition-colors">파라미터 최적화</button>
+            </div>
+            <div class="flex items-center gap-2 ml-auto md:ml-0">
                 <span id="dbStatusBadge" class="flex items-center gap-2 text-sm font-bold text-gray-500 bg-white px-3 py-1 rounded-full shadow-sm">
-                    <svg class="animate-spin h-4 w-4 text-indigo-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    <svg class="animate-spin h-4 w-4" style="color:var(--brand)" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                     데이터 준비 중...
                 </span>
-                <button onclick="loadFromGoogleSheet()" class="text-xs text-indigo-600 hover:text-indigo-800 font-bold underline">데이터 새로고침</button>
-                <label class="cursor-pointer text-xs text-gray-400 hover:text-gray-600 underline" title="구글 시트 오류 시 사용">
-                    CSV 파일 선택
+                <button onclick="loadFromGoogleSheet()" class="btn-ghost" title="구글 시트에서 가격·모드 데이터를 다시 받아옵니다">새로고침</button>
+                <label class="btn-ghost cursor-pointer hidden lg:inline-block" title="구글 시트를 불러올 수 없을 때 CSV 파일로 대신 불러옵니다">
+                    CSV 열기
                     <input type="file" id="csvFile" accept=".csv" class="hidden">
                 </label>
-                <div id="manualDownloadLink" class="hidden text-xs text-red-500 bg-red-50 px-2 py-1 rounded">로드 실패.</div>
+                <div id="manualDownloadLink" class="hidden text-xs text-red-600 bg-red-50 px-2 py-1 rounded">로드 실패</div>
+                <span class="hidden xl:inline text-[11px] text-gray-400 whitespace-nowrap pl-1" title="코드 업데이트: 2026-12-01 15:36 (KST) · 기반: Variable-Weighted DSS V1.0.8">V1.0.3 · 2026-12-01 15:36</span>
             </div>
-        </header>
-
-        <!-- 탭 -->
-        <div class="flex border-b border-gray-200 mb-6">
-            <button id="tabBtnBacktest" onclick="switchTab('backtest')" class="flex-1 py-3 text-center text-sm tab-active transition-colors">📊 백테스트 실행</button>
-            <button id="tabBtnOptimization" onclick="switchTab('optimization')" class="flex-1 py-3 text-center text-sm tab-inactive transition-colors">⚡ 파라미터 최적화</button>
         </div>
+    </header>
+
+    <main class="mx-auto max-w-[1440px] px-5 pt-5 pb-16">
 
         <!-- TAB 1: 백테스트 -->
         <div id="tabContentBacktest">
-            <!-- 프리셋 관리 -->
-            <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100 mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
-                <div class="flex items-center gap-2 w-full md:w-auto">
-                    <span class="text-sm font-bold text-indigo-700">⭐ 설정 프리셋:</span>
-                    <select id="presetSelect" class="border border-indigo-200 rounded px-3 py-1.5 text-sm w-full md:w-64 outline-none focus:ring-2 focus:ring-indigo-300">
-                        <option value="">-- 저장된 설정 선택 --</option>
-                    </select>
-                </div>
-                <div class="flex gap-2 w-full md:w-auto">
-                    <button onclick="loadPreset()" class="flex-1 md:flex-none bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-medium py-1.5 px-3 rounded text-sm transition shadow-sm">📂 불러오기</button>
-                    <button onclick="saveCurrentPreset()" class="flex-1 md:flex-none bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-1.5 px-3 rounded text-sm transition shadow-md">💾 현재 설정 저장</button>
-                    <button onclick="deletePreset()" class="flex-1 md:flex-none bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-medium py-1.5 px-3 rounded text-sm transition shadow-sm">🗑️ 삭제</button>
-                </div>
+
+            <!-- 프리셋 -->
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+                <span class="text-[13px] font-semibold text-gray-600 mr-1">설정 프리셋</span>
+                <select id="presetSelect" class="fld" style="width:240px">
+                    <option value="">-- 저장된 설정 선택 --</option>
+                </select>
+                <button onclick="loadPreset()" class="btn-ghost">불러오기</button>
+                <button onclick="saveCurrentPreset()" class="btn-ghost">현재 설정 저장</button>
+                <button onclick="deletePreset()" class="btn-ghost" style="color:#B91C1C">삭제</button>
             </div>
 
-            <!-- 설정 패널 -->
-            <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+            <!-- 설정판 -->
+            <div class="board grid-cols-1 md:grid-cols-2 xl:grid-cols-6 mb-4">
                 <!-- 1. 기본 설정 -->
-                <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-green-500">
-                    <h2 class="font-bold text-lg mb-8 text-gray-700">1. 기본 설정</h2>
+                <section class="cell">
+                    <h2 class="cell-h"><span class="dot" style="background:#16A34A"></span>기본 설정 <span class="n">1</span></h2>
                     <div class="space-y-3">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div><label class="block text-xs font-bold text-gray-600 mb-1">초기 투자금 ($)</label><input type="text" id="initialCapital" value="10,000" oninput="this.value = this.value.replace(/[^0-9]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');" class="w-full border border-gray-300 rounded px-2 py-1 text-right text-sm font-bold focus:ring-2 focus:ring-green-200 outline-none save-target"></div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-600 mb-1">수수료 (%)</label>
-                                <input type="number" id="brokerFee" value="0" step="0.001" class="w-full border border-gray-300 rounded px-2 py-1 text-right text-sm focus:ring-2 focus:ring-green-200 outline-none save-target">
-                                <div class="flex items-center justify-end mt-1 gap-1"><input type="checkbox" id="useSecFee" checked class="w-3 h-3 text-green-600 rounded focus:ring-green-500 border-gray-300 cursor-pointer save-target"><label for="useSecFee" class="text-[10px] text-gray-500 cursor-pointer select-none">SEC Fee 반영</label></div>
-                            </div>
+                        <div><label class="lbl" for="initialCapital">초기 투자금 ($)</label><input type="text" id="initialCapital" value="10,000" oninput="this.value = this.value.replace(/[^0-9]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');" class="fld font-bold save-target"></div>
+                        <div>
+                            <label class="lbl" for="brokerFee">수수료 (%)</label>
+                            <input type="number" id="brokerFee" value="0" step="0.001" class="fld save-target">
+                            <label class="flex items-center justify-end mt-1.5 gap-1.5 text-[11.5px] text-gray-500 cursor-pointer select-none"><input type="checkbox" id="useSecFee" checked class="chk save-target" style="width:13px;height:13px">SEC Fee 반영</label>
                         </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div><label class="block text-xs font-bold text-gray-600 mb-1">시작일</label><input type="date" id="startDate" value="2014-01-01" class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-green-200 outline-none save-target"></div>
-                            <div><label class="block text-xs font-bold text-gray-600 mb-1">종료일</label><input type="date" id="endDate" class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-green-200 outline-none save-target"></div>
+                        <div class="grid grid-cols-2 xl:grid-cols-1 gap-2">
+                            <div><label class="lbl" for="startDate">시작일</label><input type="date" id="startDate" value="2014-01-01" class="fld save-target"></div>
+                            <div><label class="lbl" for="endDate">종료일</label><input type="date" id="endDate" class="fld save-target"></div>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 <!-- 2. 모드별 설정 -->
-                <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-yellow-400">
-                    <h2 class="font-bold text-lg mb-3 text-gray-700">2. 모드별 설정 (%)</h2>
-                    <div class="mb-3 pb-3 border-b border-dashed border-gray-200">
-                        <div class="flex justify-between items-center mb-1"><span class="font-bold text-blue-600 flex items-center gap-1.5 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> 안전 (SF)</span></div>
-                        <div class="grid grid-cols-4 gap-2">
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">매수</label><input type="number" id="sfLoc" value="6.0" step="0.1" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">매도</label><input type="number" id="sfProfit" value="1.8" step="0.1" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">분할(슬롯)</label><input type="number" id="sfSplit" value="7" oninput="updateWeightsUI('sf')" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">보유일</label><input type="number" id="sfHold" value="40" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
+                <section class="cell md:col-span-2">
+                    <h2 class="cell-h"><span class="dot" style="background:#CA8A04"></span>모드별 설정 (%) <span class="n">2</span></h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <div class="flex items-center gap-1.5 text-[13px] font-bold mb-2" style="color:var(--sf)"><span class="w-2 h-2 rounded-full" style="background:var(--sf)"></span>안전 (SF)</div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <div><label class="lbl text-center" for="sfLoc">매수</label><input type="number" id="sfLoc" value="6.0" step="0.1" class="fld fld-sm font-bold save-target"></div>
+                                <div><label class="lbl text-center" for="sfProfit">매도</label><input type="number" id="sfProfit" value="1.8" step="0.1" class="fld fld-sm font-bold save-target"></div>
+                                <div><label class="lbl text-center" for="sfSplit">분할</label><input type="number" id="sfSplit" value="7" oninput="updateWeightsUI('sf')" class="fld fld-sm font-bold save-target"></div>
+                                <div><label class="lbl text-center" for="sfHold">보유일</label><input type="number" id="sfHold" value="40" class="fld fld-sm font-bold save-target"></div>
+                            </div>
+                            <div class="mt-3 pt-2 border-t border-gray-100">
+                                <label class="lbl">슬롯별 비중 (상대값)</label>
+                                <div id="sfWeightsDiv" class="flex flex-wrap gap-1"></div>
+                            </div>
                         </div>
-                        <!-- 포트별 비중 (SF) -->
-                        <div class="mt-2 pt-2 border-t border-gray-100">
-                            <label class="block text-[10px] font-bold text-gray-500 mb-1">슬롯별 비중 (상대값)</label>
-                            <div id="sfWeightsDiv" class="flex flex-wrap gap-1"></div>
+                        <div>
+                            <div class="flex items-center gap-1.5 text-[13px] font-bold mb-2" style="color:var(--ag)"><span class="w-2 h-2 rounded-full" style="background:var(--ag)"></span>공세 (AG)</div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <div><label class="lbl text-center" for="agLoc">매수</label><input type="number" id="agLoc" value="3.6" step="0.1" class="fld fld-sm font-bold save-target"></div>
+                                <div><label class="lbl text-center" for="agProfit">매도</label><input type="number" id="agProfit" value="5.6" step="0.1" class="fld fld-sm font-bold save-target"></div>
+                                <div><label class="lbl text-center" for="agSplit">분할</label><input type="number" id="agSplit" value="7" oninput="updateWeightsUI('ag')" class="fld fld-sm font-bold save-target"></div>
+                                <div><label class="lbl text-center" for="agHold">보유일</label><input type="number" id="agHold" value="7" class="fld fld-sm font-bold save-target"></div>
+                            </div>
+                            <div class="mt-3 pt-2 border-t border-gray-100">
+                                <label class="lbl">슬롯별 비중 (상대값)</label>
+                                <div id="agWeightsDiv" class="flex flex-wrap gap-1"></div>
+                            </div>
                         </div>
                     </div>
-                    <div>
-                        <div class="flex justify-between items-center mb-1"><span class="font-bold text-red-600 flex items-center gap-1.5 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> 공세 (AG)</span></div>
-                        <div class="grid grid-cols-4 gap-2">
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">매수</label><input type="number" id="agLoc" value="3.6" step="0.1" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">매도</label><input type="number" id="agProfit" value="5.6" step="0.1" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">분할(슬롯)</label><input type="number" id="agSplit" value="7" oninput="updateWeightsUI('ag')" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                            <div><label class="block text-[10px] font-bold text-gray-500 mb-0.5 text-center">보유일</label><input type="number" id="agHold" value="7" class="w-full border border-gray-300 rounded px-1 py-0.5 text-right text-sm font-bold text-gray-700 outline-none save-target"></div>
-                        </div>
-                        <!-- 포트별 비중 (AG) -->
-                        <div class="mt-2 pt-2 border-t border-gray-100">
-                            <label class="block text-[10px] font-bold text-gray-500 mb-1">슬롯별 비중 (상대값)</label>
-                            <div id="agWeightsDiv" class="flex flex-wrap gap-1"></div>
-                        </div>
-                    </div>
-                </div>
+                </section>
 
                 <!-- 3. 투자금 갱신 설정 -->
-                <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-purple-500">
-                    <h2 class="font-bold text-lg mb-3 text-gray-700">3. 투자금 갱신 설정</h2>
+                <section class="cell">
+                    <h2 class="cell-h"><span class="dot" style="background:#7C3AED"></span>투자금 갱신 <span class="n">3</span></h2>
                     <div class="space-y-3">
-                        <div class="flex justify-between items-center border-b border-gray-100 pb-2 px-3">
-                            <label class="text-xs font-bold text-gray-600">갱신 주기</label>
-                            <div class="flex items-center"><input type="number" id="capitalCycle" value="10" class="w-16 border border-gray-300 rounded px-2 py-1 text-right text-sm focus:ring-2 focus:ring-purple-200 outline-none save-target"><span class="text-gray-500 text-xs ml-1 font-bold">일</span></div>
-                        </div>
-                        <div class="bg-purple-50 p-3 rounded-lg border border-purple-100 space-y-2">
-                            <div class="flex justify-between items-center"><label class="text-xs font-bold text-blue-700">수익 시 반영률</label><div class="flex items-center"><input type="number" id="reinvestRate" value="90" class="w-14 border border-gray-300 rounded px-1 py-1 text-right text-sm font-bold text-blue-600 bg-white focus:ring-1 focus:ring-blue-400 outline-none save-target"><span class="text-gray-500 text-[10px] ml-1">%</span></div></div>
-                            <div class="flex justify-between items-center"><label class="text-xs font-bold text-red-600">손실 시 반영률</label><div class="flex items-center"><input type="number" id="lossRate" value="45" class="w-14 border border-gray-300 rounded px-1 py-1 text-right text-sm font-bold text-red-500 bg-white focus:ring-1 focus:ring-red-400 outline-none save-target"><span class="text-gray-500 text-[10px] ml-1">%</span></div></div>
-                        </div>
+                        <div><label class="lbl" for="capitalCycle">갱신 주기 (거래일)</label><input type="number" id="capitalCycle" value="10" class="fld save-target"></div>
+                        <div><label class="lbl" for="reinvestRate" style="color:#1D4ED8">수익 시 반영률 (%)</label><input type="number" id="reinvestRate" value="90" class="fld font-bold save-target" style="color:#1D4ED8"></div>
+                        <div><label class="lbl" for="lossRate" style="color:#B91C1C">손실 시 반영률 (%)</label><input type="number" id="lossRate" value="45" class="fld font-bold save-target" style="color:#B91C1C"></div>
                     </div>
-                </div>
+                </section>
 
                 <!-- 4. 인출식 설정 -->
-                <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-indigo-400">
-                    <h2 class="font-bold text-lg mb-1 text-gray-700">4. 인출식 설정</h2>
-                    <div class="flex items-center gap-2 mb-1"><input type="checkbox" id="enableAnnualWithdrawal" onclick="toggleWithdrawalCheckboxes('annual')" class="w-4 h-4 text-pink-600 rounded focus:ring-pink-500 border-gray-300 cursor-pointer save-target"><label for="enableAnnualWithdrawal" class="text-xs font-medium text-gray-700 select-none font-bold">양도세 인출전략 사용</label></div>
-                    <div class="flex items-center gap-2 mb-2"><input type="checkbox" id="enableWithdrawal" onclick="toggleWithdrawalCheckboxes('period')" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 border-gray-300 cursor-pointer save-target"><label for="enableWithdrawal" class="text-xs font-medium text-gray-700 select-none font-bold">기간 인출 사용</label></div>
-                    <div class="flex items-center gap-2 mb-3 border-t pt-2 border-gray-300/50"><input type="checkbox" id="enableTaxOpt" class="w-4 h-4 text-green-600 rounded focus:ring-green-500 border-gray-300 cursor-pointer save-target"><label for="enableTaxOpt" class="text-xs font-medium text-gray-600 select-none">양도세 최적화 (22% 초과 재입금)</label></div>
-                    <div class="space-y-1"> 
-                        <div class="grid grid-cols-2 gap-1 text-xs"> 
-                            <div><label class="block text-xs font-bold text-gray-600 mb-0.5">인출 시작일</label><input type="date" id="withdrawStartDate" value="2024-01-02" class="w-full border border-gray-300 rounded px-2 py-0.5 text-xs focus:ring-2 focus:ring-indigo-200 outline-none disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed save-target"></div>
-                            <div><label class="block text-xs font-bold text-gray-600 mb-0.5">최대 인출일</label><input type="date" id="withdrawEndDate" value="2025-12-03" class="w-full border border-gray-300 rounded px-2 py-0.5 text-xs focus:ring-2 focus:ring-indigo-200 outline-none disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed save-target"></div>
+                <section class="cell">
+                    <h2 class="cell-h"><span class="dot" style="background:#DB2777"></span>인출 <span class="n">4</span></h2>
+                    <div class="space-y-1.5 mb-3 text-[12.5px]">
+                        <label class="flex items-center gap-2 font-semibold cursor-pointer select-none"><input type="checkbox" id="enableAnnualWithdrawal" onclick="toggleWithdrawalCheckboxes('annual')" class="chk save-target">양도세 인출전략</label>
+                        <label class="flex items-center gap-2 font-semibold cursor-pointer select-none"><input type="checkbox" id="enableWithdrawal" onclick="toggleWithdrawalCheckboxes('period')" class="chk save-target">기간 인출</label>
+                        <label class="flex items-center gap-2 text-gray-600 cursor-pointer select-none"><input type="checkbox" id="enableTaxOpt" class="chk save-target">양도세 최적화 (22% 초과분 재입금)</label>
+                    </div>
+                    <div class="space-y-2 pt-2 border-t border-gray-100">
+                        <div class="grid grid-cols-2 xl:grid-cols-1 gap-2">
+                            <div><label class="lbl" for="withdrawStartDate">인출 시작일</label><input type="date" id="withdrawStartDate" value="2024-01-02" class="fld save-target"></div>
+                            <div><label class="lbl" for="withdrawEndDate">최대 인출일</label><input type="date" id="withdrawEndDate" value="2025-12-03" class="fld save-target"></div>
                         </div>
-                        <div class="text-xs"> 
-                            <div><label class="block text-xs font-bold text-gray-600 mb-0.5">증감함수지수</label><input type="number" id="withdrawExponent" value="2.0" step="0.01" class="w-full border border-gray-300 rounded px-2 py-0.5 text-right text-xs focus:ring-2 focus:ring-indigo-200 outline-none save-target"></div>
-                        </div>
-                        <div class="space-y-1 pt-0.5">
-                            <div class="flex justify-between items-center text-xs"><label class="text-xs font-bold text-gray-600">시작 인출률 (%)</label><div class="flex items-center"><input type="number" id="withdrawStartRate" value="0" step="1" class="w-12 border border-gray-300 rounded px-1 py-0.5 text-right text-xs font-bold text-gray-700 outline-none save-target"><span class="text-gray-500 text-[10px] ml-1">%</span></div></div>
-                            <div class="flex justify-between items-center text-xs"><label class="text-xs font-bold text-gray-600">최대 인출률 (%)</label><div class="flex items-center"><input type="number" id="withdrawMaxRate" value="50" step="1" class="w-12 border border-gray-300 rounded px-1 py-0.5 text-right text-xs font-bold text-gray-700 outline-none save-target"><span class="text-gray-500 text-[10px] ml-1">%</span></div></div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div><label class="lbl" for="withdrawExponent">증감 지수</label><input type="number" id="withdrawExponent" value="2.0" step="0.01" class="fld fld-sm save-target"></div>
+                            <div><label class="lbl" for="withdrawStartRate">시작률 %</label><input type="number" id="withdrawStartRate" value="0" step="1" class="fld fld-sm save-target"></div>
+                            <div><label class="lbl" for="withdrawMaxRate">최대율 %</label><input type="number" id="withdrawMaxRate" value="50" step="1" class="fld fld-sm save-target"></div>
                         </div>
                     </div>
-                </div>
+                </section>
+
+                <!-- 5. 현금비중 · 리밸런싱 -->
+                <section class="cell" style="background:linear-gradient(180deg,#F3F8F9,#fff 60%)">
+                    <h2 class="cell-h"><span class="dot" style="background:var(--brand)"></span>현금비중 · 리밸런싱 <span class="n">5</span></h2>
+                    <label class="flex items-center gap-2 text-[12.5px] font-semibold mb-3 cursor-pointer select-none"><input type="checkbox" id="enableCashRebal" onchange="toggleCashRebalUI()" class="chk save-target">사용</label>
+                    <div class="space-y-2.5">
+                        <div><label class="lbl" for="cashRatio">목표 현금비중 (%)</label><input type="number" id="cashRatio" value="30" step="1" min="0" max="95" class="fld font-bold save-target cash-input" style="color:var(--brand)"></div>
+                        <div>
+                            <label class="lbl" for="rebalPeriod">리밸런싱 주기</label>
+                            <div class="flex gap-1.5 items-center">
+                                <select id="rebalPeriod" onchange="toggleCashRebalUI()" class="fld save-target cash-input"><option value="days">거래일 N일마다</option><option value="month">매월 말</option><option value="quarter">매분기 말</option><option value="year">매년 말</option></select>
+                                <input type="number" id="rebalDays" value="20" step="1" min="1" class="fld save-target cash-input" style="width:52px;flex:none"><span id="rebalDaysUnit" class="text-xs text-gray-500">일</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="lbl" for="rebalBand" title="리밸런싱일에 현금비중이 목표에서 이만큼 이상 벗어났을 때만 실행. 0이면 리밸런싱일마다 실행">이탈 밴드 ±%p</label><input type="number" id="rebalBand" value="0" step="0.5" min="0" class="fld save-target cash-input"></div>
+                            <div><label class="lbl" for="cashInterest">현금 연이율 %</label><input type="number" id="cashInterest" value="0" step="0.1" min="0" class="fld save-target cash-input"></div>
+                        </div>
+                    </div>
+                </section>
             </div>
 
-            <!-- 5. 현금비중 · 리밸런싱 -->
-            <div class="bg-white p-4 rounded-lg shadow-sm border-l-4 border-teal-500 mb-6">
-                <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <h2 class="font-bold text-lg text-gray-700">5. 현금비중 · 리밸런싱</h2>
-                    <div class="flex items-center gap-2"><input type="checkbox" id="enableCashRebal" onchange="toggleCashRebalUI()" class="w-4 h-4 text-teal-600 rounded focus:ring-teal-500 border-gray-300 cursor-pointer save-target"><label for="enableCashRebal" class="text-xs font-bold text-gray-700 select-none cursor-pointer">사용</label></div>
-                    <div class="flex items-center gap-1"><label class="text-xs font-bold text-gray-600">목표 현금비중</label><input type="number" id="cashRatio" value="30" step="1" min="0" max="95" class="w-16 border border-gray-300 rounded px-2 py-1 text-right text-sm font-bold text-teal-700 outline-none focus:ring-2 focus:ring-teal-200 disabled:bg-gray-100 disabled:text-gray-400 save-target cash-input"><span class="text-gray-500 text-xs">%</span></div>
-                    <div class="flex items-center gap-1"><label class="text-xs font-bold text-gray-600">리밸런싱 주기</label><select id="rebalPeriod" onchange="toggleCashRebalUI()" class="border border-gray-300 rounded px-2 py-1 text-xs bg-white outline-none focus:ring-2 focus:ring-teal-200 disabled:bg-gray-100 disabled:text-gray-400 save-target cash-input"><option value="days">거래일 N일마다</option><option value="month">매월 말</option><option value="quarter">매분기 말</option><option value="year">매년 말</option></select><input type="number" id="rebalDays" value="20" step="1" min="1" class="w-14 border border-gray-300 rounded px-2 py-1 text-right text-sm outline-none focus:ring-2 focus:ring-teal-200 disabled:bg-gray-100 disabled:text-gray-400 save-target cash-input"><span id="rebalDaysUnit" class="text-gray-500 text-xs">일</span></div>
-                    <div class="flex items-center gap-1"><label class="text-xs font-bold text-gray-600" title="리밸런싱일에 현금비중이 목표에서 이만큼 이상 벗어났을 때만 실행. 0이면 리밸런싱일마다 실행">이탈 밴드 ±</label><input type="number" id="rebalBand" value="0" step="0.5" min="0" class="w-14 border border-gray-300 rounded px-2 py-1 text-right text-sm outline-none focus:ring-2 focus:ring-teal-200 disabled:bg-gray-100 disabled:text-gray-400 save-target cash-input"><span class="text-gray-500 text-xs">%p</span></div>
-                    <div class="flex items-center gap-1"><label class="text-xs font-bold text-gray-600">현금 연이율</label><input type="number" id="cashInterest" value="0" step="0.1" min="0" class="w-14 border border-gray-300 rounded px-2 py-1 text-right text-sm outline-none focus:ring-2 focus:ring-teal-200 disabled:bg-gray-100 disabled:text-gray-400 save-target cash-input"><span class="text-gray-500 text-xs">%</span></div>
-                </div>
-                <p class="text-[10px] text-gray-400 mt-2">* 현금비중 = 별도 현금 ÷ 총자산(DSS 예수금 + 보유 평가액 + 별도 현금). 시작 시 총자산의 목표 비중만큼 별도 현금으로 두고 나머지로 DSS 운용. 리밸런싱 금액은 리밸런싱일 장 마감 후 종가 기준으로 산출하고 다음 거래일에 반영(그날 매수부터 적용)하며, DSS→현금 이동은 DSS 예수금 한도 안에서만(보유 주식 강제 매도 없음, 부족분은 다음 리밸런싱으로). 이동한 금액만큼 DSS 투자금도 같이 증감. 양도세 인출은 기존대로 DSS 예수금에서 나감. 이자는 달력일 기준 일복리.</p>
-            </div>
+            <details class="mb-5 text-[12px] text-gray-500 px-1">
+                <summary class="inline-flex items-center gap-1 font-semibold text-gray-600 hover:text-gray-800"><span class="chev inline-block transition-transform">▸</span> 현금비중 · 리밸런싱 계산 방식</summary>
+                <ul class="mt-2 ml-4 list-disc space-y-0.5 leading-relaxed">
+                    <li>현금비중 = 별도 현금 ÷ 총자산(DSS 예수금 + 보유 평가액 + 별도 현금). 시작 시 총자산의 목표 비중만큼 별도 현금으로 두고 나머지로 DSS를 운용합니다.</li>
+                    <li>리밸런싱 금액은 리밸런싱일 장 마감 후 종가 기준으로 산출하고, 다음 거래일 장 시작 전에 반영합니다(그날 매수부터 적용).</li>
+                    <li>DSS → 현금 이동은 DSS 예수금 한도 안에서만 합니다. 보유 주식은 강제로 팔지 않고, 부족분은 다음 리밸런싱에서 다시 맞춥니다.</li>
+                    <li>이동한 금액만큼 DSS 투자금도 같이 늘거나 줄어듭니다. 양도세 인출은 기존대로 DSS 예수금에서 나갑니다.</li>
+                    <li>이탈 밴드가 0보다 크면 리밸런싱일에 비중이 그만큼 이상 벗어났을 때만 실행합니다. 현금 이자는 달력일 기준 일복리입니다.</li>
+                </ul>
+            </details>
 
             <!-- 실행 버튼 -->
-            <div class="text-center mb-10">
-                <button onclick="runBacktest()" class="w-full md:w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition duration-200 text-lg transform hover:-translate-y-0.5">🚀 설정값으로 백테스트 실행</button>
+            <div class="flex justify-center mb-8">
+                <button onclick="runBacktest()" class="btn-primary w-full md:w-[420px] py-3 text-[15px]" title="Ctrl + Enter">백테스트 실행 <span class="kbd">Ctrl + Enter</span></button>
             </div>
 
             <!-- 결과 영역 -->
-            <div id="resultArea" class="hidden animate-fade-in">
-                <!-- 결과 요약 패널 (12컬럼으로 확장) -->
-                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12 gap-4 mb-6">
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-indigo-500"><p class="text-xs text-gray-500 font-bold uppercase">최종 자산</p><p id="resFinalValue" class="text-lg font-extrabold text-indigo-700 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-gray-400"><p class="text-xs text-gray-500 font-bold uppercase">누적 수익률</p><p id="resTotalReturn" class="text-lg font-extrabold mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-green-500"><p class="text-xs text-gray-500 font-bold uppercase">CAGR</p><p id="resCagr" class="text-lg font-extrabold text-green-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-red-500"><p class="text-xs text-gray-500 font-bold uppercase">MDD</p><p id="resMdd" class="text-lg font-extrabold text-red-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-orange-400"><p class="text-xs text-gray-500 font-bold uppercase">Pain Index</p><p id="resPain" class="text-lg font-extrabold text-orange-500 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-purple-500"><p class="text-xs text-gray-500 font-bold uppercase">GPR</p><p id="resGpr" class="text-lg font-extrabold text-purple-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-pink-500"><p id="resCalmarLabel" class="text-xs text-gray-500 font-bold uppercase whitespace-nowrap">Calmar Ratio</p><p id="resCalmar" class="text-lg font-extrabold text-pink-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-blue-500"><p class="text-xs text-gray-500 font-bold uppercase">승률</p><p id="resWinRate" class="text-lg font-extrabold text-blue-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-teal-500"><p class="text-xs text-gray-500 font-bold uppercase">총 손익비</p><p id="resProfitFactor" class="text-lg font-extrabold text-teal-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-cyan-500"><p class="text-xs text-gray-500 font-bold uppercase">평균 손익비</p><p id="resPayoffRatio" class="text-lg font-extrabold text-cyan-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-lime-500"><p class="text-xs text-gray-500 font-bold uppercase">평균 이익</p><p id="resAvgWin" class="text-lg font-extrabold text-lime-600 mt-2">-</p></div>
-                    <div class="bg-white p-3 rounded shadow text-center border-t-4 border-rose-500"><p class="text-xs text-gray-500 font-bold uppercase">평균 손실</p><p id="resAvgLoss" class="text-lg font-extrabold text-rose-600 mt-2">-</p></div>
+            <div id="resultArea" class="hidden">
+                <!-- 결과 바로가기 -->
+                <nav class="resnav flex gap-1 overflow-x-auto" aria-label="결과 바로가기">
+                    <a href="#resultSummary">요약</a>
+                    <a href="#cashCompareArea" id="navCashCompare">현금비중 비교</a>
+                    <a href="#chartContainer">자산 추이</a>
+                    <a href="#annualMetricsArea">연도별</a>
+                    <a href="#monthlyHeatmapArea">월별</a>
+                    <a href="#rateChartContainer">반영률</a>
+                    <a href="#slotMetricsArea" id="navSlot">슬롯별</a>
+                    <a href="#tableContainer">일별 거래 내역</a>
+                </nav>
+
+                <!-- 결과 요약 -->
+                <div id="resultSummary">
+                    <div class="kpi-main">
+                        <div><p class="kpi-l">최종 자산</p><p id="resFinalValue" class="kpi-v1" style="color:var(--brand)">-</p></div>
+                        <div><p class="kpi-l">CAGR</p><p id="resCagr" class="kpi-v1 text-red-600">-</p></div>
+                        <div><p class="kpi-l">MDD</p><p id="resMdd" class="kpi-v1 text-blue-700">-</p></div>
+                        <div><p id="resCalmarLabel" class="kpi-l whitespace-nowrap">Calmar Ratio</p><p id="resCalmar" class="kpi-v1">-</p></div>
+                    </div>
+                    <div class="kpi-sub">
+                        <div><p class="kpi-l">누적 수익률</p><p id="resTotalReturn" class="kpi-v2">-</p></div>
+                        <div><p class="kpi-l">Pain Index</p><p id="resPain" class="kpi-v2">-</p></div>
+                        <div><p class="kpi-l">GPR</p><p id="resGpr" class="kpi-v2">-</p></div>
+                        <div><p class="kpi-l">승률</p><p id="resWinRate" class="kpi-v2">-</p></div>
+                        <div><p class="kpi-l">총 손익비</p><p id="resProfitFactor" class="kpi-v2">-</p></div>
+                        <div><p class="kpi-l">평균 손익비</p><p id="resPayoffRatio" class="kpi-v2">-</p></div>
+                        <div><p class="kpi-l">평균 이익</p><p id="resAvgWin" class="kpi-v2 text-red-600">-</p></div>
+                        <div><p class="kpi-l">평균 손실</p><p id="resAvgLoss" class="kpi-v2 text-blue-700">-</p></div>
+                    </div>
                 </div>
 
                 <!-- 현금비중 비교 (현금비중·리밸런싱 사용 시) -->
-                <div id="cashCompareArea" class="hidden bg-white p-4 rounded-lg shadow mb-6 border border-teal-200">
-                    <h3 class="font-bold text-lg mb-3 px-2 text-gray-700">💵 현금비중 비교 <span class="text-xs font-normal text-gray-500">(나머지 설정 동일)</span></h3>
-                    <table class="min-w-full text-xs text-right border-collapse"><thead><tr class="bg-gray-100 text-gray-600 border-b"><th class="py-2 px-3 text-left">지표</th><th class="py-2 px-3">현금 0% (기존 DSS)</th><th id="cmpCashHeader" class="py-2 px-3 text-teal-700">현금 30%</th><th class="py-2 px-3">차이</th></tr></thead><tbody id="cashCompareBody" class="text-gray-700 divide-y"></tbody></table>
-                    <p id="cashCompareNote" class="text-[11px] text-gray-500 mt-2 px-2"></p>
-                </div>
-
-                <!-- 연도별 성과 분석 테이블 -->
-                <div id="annualMetricsArea" class="bg-white p-4 rounded-lg shadow mb-6 border border-gray-200">
-                    <h3 class="font-bold text-lg mb-3 px-2 text-gray-700">🗓️ 연도별 성과 분석</h3>
-                    <table class="min-w-full text-xs text-right border-collapse"><thead><tr class="bg-gray-100 text-gray-600 uppercase border-b"><th class="py-2 px-3 text-center">연도</th><th class="py-2 px-2 text-right">시작 자산 ($)</th><th class="py-2 px-2 text-right">종료 자산 ($)</th><th class="py-2 px-2 text-right">수익률 (%)</th><th class="py-2 px-2 text-right">MDD (%)</th><th class="py-2 px-2 text-right">실현수익 ($)</th><th class="py-2 px-2 text-right">연도별 인출액 ($)</th><th class="py-2 px-2 text-right">인출/수익 비율 (%)</th></tr></thead><tbody id="annualMetricsTableBody" class="text-gray-700 divide-y"></tbody></table>
+                <div id="cashCompareArea" class="hidden panel" style="border-color:#BFD9DE">
+                    <h3 class="panel-h">현금비중 비교 <small>나머지 설정은 동일</small></h3>
+                    <table class="tbl text-right"><thead><tr><th class="py-2 px-3 text-left">지표</th><th class="py-2 px-3 text-right">현금 0% (기존 DSS)</th><th id="cmpCashHeader" class="py-2 px-3 text-right" style="color:var(--brand)">현금 30%</th><th class="py-2 px-3 text-right">차이</th></tr></thead><tbody id="cashCompareBody" class="divide-y divide-gray-100"></tbody></table>
+                    <p id="cashCompareNote" class="text-[12px] text-gray-500 mt-3 px-1 leading-relaxed"></p>
                 </div>
 
                 <!-- 차트 영역 -->
-                <div class="bg-white p-4 rounded-lg shadow mb-6 border border-gray-200" id="chartContainer"><div class="flex justify-between items-center mb-2 px-2"><h3 class="font-bold text-lg text-gray-700">📈 자산 및 주가 추이</h3><div class="flex items-center gap-2"><label for="chartScaleType" class="text-xs font-bold text-gray-500">Y축 스케일</label><select id="chartScaleType" onchange="redrawStrategyChart()" class="border border-gray-300 rounded px-2 py-1 text-xs bg-white outline-none focus:ring-2 focus:ring-indigo-200 save-target"><option value="linear">선형 (Linear)</option><option value="logarithmic">로그 (Log)</option></select></div></div><div class="relative h-[400px]"><canvas id="strategyChart"></canvas></div></div>
+                <div class="panel" id="chartContainer">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="panel-h" style="margin-bottom:0">자산 및 주가 추이</h3>
+                        <div class="flex items-center gap-2"><label for="chartScaleType" class="text-xs font-semibold text-gray-500">Y축</label><select id="chartScaleType" onchange="redrawStrategyChart()" class="fld save-target" style="width:auto;font-size:12px"><option value="linear">선형</option><option value="logarithmic">로그</option></select></div>
+                    </div>
+                    <div class="relative h-[440px]"><canvas id="strategyChart"></canvas></div>
+                </div>
+
+                <!-- 연도별 성과 분석 테이블 -->
+                <div id="annualMetricsArea" class="panel">
+                    <h3 class="panel-h">연도별 성과</h3>
+                    <div class="overflow-x-auto"><table class="tbl text-right"><thead><tr><th class="py-2 px-3 text-center">연도</th><th class="py-2 px-2 text-right">시작 자산 ($)</th><th class="py-2 px-2 text-right">종료 자산 ($)</th><th class="py-2 px-2 text-right">수익률</th><th class="py-2 px-2 text-right">MDD</th><th class="py-2 px-2 text-right">실현수익 ($)</th><th class="py-2 px-2 text-right">인출액 ($)</th><th class="py-2 px-2 text-right">인출/수익</th></tr></thead><tbody id="annualMetricsTableBody"></tbody></table></div>
+                </div>
 
                 <!-- 월별 수익률 히트맵 -->
-                <div id="monthlyHeatmapArea" class="bg-white p-4 rounded-lg shadow mb-6 border border-gray-200"><h3 class="font-bold text-lg mb-3 px-2 text-gray-700">📅 월별 수익률 히트맵</h3><div class="overflow-x-auto"><table class="min-w-full text-xs text-center border-collapse"><thead><tr class="bg-gray-100 text-gray-600 border-b"><th class="py-2 px-2 border-r">Year</th><th class="py-2 px-1">Jan</th><th class="py-2 px-1">Feb</th><th class="py-2 px-1">Mar</th><th class="py-2 px-1">Apr</th><th class="py-2 px-1">May</th><th class="py-2 px-1">Jun</th><th class="py-2 px-1">Jul</th><th class="py-2 px-1">Aug</th><th class="py-2 px-1">Sep</th><th class="py-2 px-1">Oct</th><th class="py-2 px-1">Nov</th><th class="py-2 px-1">Dec</th><th class="py-2 px-2 border-l font-bold">YTD</th></tr></thead><tbody id="monthlyHeatmapBody" class="text-gray-700"></tbody></table></div></div>
-                
-                <!-- 누락되었던 rateChart 추가 -->
-                <div class="bg-white p-4 rounded-lg shadow mb-6 border border-gray-200" id="rateChartContainer"><h3 class="font-bold text-lg mb-2 px-2 text-gray-700">📊 반영률 변동 추이 (Rates)</h3><div class="relative h-[300px]"><canvas id="rateChart"></canvas></div></div>
+                <div id="monthlyHeatmapArea" class="panel"><h3 class="panel-h">월별 수익률</h3><div class="overflow-x-auto"><table class="tbl text-center"><thead><tr><th class="py-2 px-2 border-r border-gray-200">연도</th><th class="py-2 px-1">1월</th><th class="py-2 px-1">2월</th><th class="py-2 px-1">3월</th><th class="py-2 px-1">4월</th><th class="py-2 px-1">5월</th><th class="py-2 px-1">6월</th><th class="py-2 px-1">7월</th><th class="py-2 px-1">8월</th><th class="py-2 px-1">9월</th><th class="py-2 px-1">10월</th><th class="py-2 px-1">11월</th><th class="py-2 px-1">12월</th><th class="py-2 px-2 border-l border-gray-200">연간</th></tr></thead><tbody id="monthlyHeatmapBody"></tbody></table></div></div>
 
-                <!-- 슬롯별 기여도 분석 테이블 (SCORE 추가 및 PAYOFF RATIO 적용됨) -->
-                <div id="slotMetricsArea" class="bg-white p-4 rounded-lg shadow mb-6 border border-gray-200 hidden">
-                    <h3 class="font-bold text-lg mb-1 px-2 text-gray-700">🎯 포트(슬롯)별 기여도 분석</h3>
-                    <p class="text-[11px] text-gray-500 mb-3 px-2">* 기여 점수(Score) = [ 승률 - (패률 / 평균손익비) ] × 매매횟수</p>
+                <!-- 반영률 차트 -->
+                <div class="panel" id="rateChartContainer"><h3 class="panel-h">반영률 · 인출률 추이</h3><div class="relative h-[280px]"><canvas id="rateChart"></canvas></div></div>
+
+                <!-- 슬롯별 기여도 분석 -->
+                <div id="slotMetricsArea" class="panel hidden">
+                    <h3 class="panel-h">슬롯별 기여도 <small>기여 점수 = [ 승률 − (패률 ÷ 평균손익비) ] × 매매횟수</small></h3>
                     <div class="overflow-x-auto">
-                        <table class="min-w-full text-xs text-center border-collapse">
+                        <table class="tbl text-center">
                             <thead>
-                                <tr class="bg-gray-100 text-gray-600 border-b">
-                                    <th class="py-2 px-2 border-r" rowspan="2">슬롯 번호</th>
-                                    <th class="py-2 px-2 border-r" colspan="4">안전 모드 (SF)</th>
-                                    <th class="py-2 px-2" colspan="4">공세 모드 (AG)</th>
+                                <tr>
+                                    <th class="py-2 px-2 border-r border-gray-200" rowspan="2">슬롯</th>
+                                    <th class="py-2 px-2 border-r border-gray-200" colspan="4" style="color:var(--sf)">안전 (SF)</th>
+                                    <th class="py-2 px-2" colspan="4" style="color:var(--ag)">공세 (AG)</th>
                                 </tr>
-                                <tr class="bg-gray-50 text-gray-600 border-b">
-                                    <th class="py-1 px-1 border-r">매매횟수</th>
-                                    <th class="py-1 px-1 border-r">승률</th>
-                                    <th class="py-1 px-1 border-r">평균 손익비<br><span class="font-normal text-[10px] text-gray-400">(Payoff)</span></th>
-                                    <th class="py-1 px-1 border-r bg-indigo-50 text-indigo-700">기여 점수<br><span class="font-normal text-[10px] text-indigo-400">(Kelly)</span></th>
-                                    <th class="py-1 px-1 border-r">매매횟수</th>
-                                    <th class="py-1 px-1 border-r">승률</th>
-                                    <th class="py-1 px-1 border-r">평균 손익비<br><span class="font-normal text-[10px] text-gray-400">(Payoff)</span></th>
-                                    <th class="py-1 px-1 bg-indigo-50 text-indigo-700">기여 점수<br><span class="font-normal text-[10px] text-indigo-400">(Kelly)</span></th>
+                                <tr>
+                                    <th class="py-1 px-1">매매횟수</th>
+                                    <th class="py-1 px-1">승률</th>
+                                    <th class="py-1 px-1">평균 손익비</th>
+                                    <th class="py-1 px-1 border-r border-gray-200">기여 점수</th>
+                                    <th class="py-1 px-1">매매횟수</th>
+                                    <th class="py-1 px-1">승률</th>
+                                    <th class="py-1 px-1">평균 손익비</th>
+                                    <th class="py-1 px-1">기여 점수</th>
                                 </tr>
                             </thead>
-                            <tbody id="slotMetricsBody" class="text-gray-700"></tbody>
+                            <tbody id="slotMetricsBody"></tbody>
                         </table>
                     </div>
                 </div>
 
-                <div class="bg-white p-4 rounded-lg shadow overflow-x-auto" id="tableContainer">
-                    <h3 class="font-bold text-lg mb-3 px-2 text-gray-700">📄 일별 상세 거래 내역 (전체)</h3>
-                    <table class="min-w-full text-xs text-right border-collapse"><thead><tr class="bg-gray-100 text-gray-600 uppercase border-b"><th class="py-3 px-3 text-center sticky left-0 bg-gray-100 border-r z-10">날짜</th><th class="py-3 px-2 text-right">종가</th><th class="py-3 px-2 text-right">등락</th><th class="py-3 px-2 text-center">모드</th><th class="py-3 px-2 text-right">투자금</th><th class="py-3 px-2 text-right">매수여력</th><th class="py-3 px-2 text-center text-blue-600 font-bold">매수량</th><th class="py-3 px-2 text-center">포트(슬롯)</th><th class="py-3 px-2 bg-blue-50 text-blue-700">매도목표가</th><th class="py-3 px-2 text-center bg-red-50 text-red-700">매도일</th><th class="py-3 px-2 text-center text-indigo-700 font-bold">인출금</th><th class="py-3 px-2 font-bold">평가액</th><th class="py-3 px-2 text-gray-400">예수금</th><th class="py-3 px-2 text-teal-700 cash-col hidden">별도현금</th><th class="py-3 px-2 text-center text-teal-700 cash-col hidden">리밸런싱</th><th class="py-3 px-2">실현수익</th><th class="py-3 px-2 text-gray-400">보유</th><th class="py-3 px-2 text-right text-gray-500 border-l">DD</th></tr></thead><tbody id="logTableBody" class="text-gray-700 divide-y"></tbody></table>
+                <!-- 일별 거래 내역 -->
+                <div class="panel" id="tableContainer">
+                    <h3 class="panel-h">일별 거래 내역 <small>표 안에서 스크롤 · 머리글 고정</small></h3>
+                    <div class="scroll-box">
+                    <table class="tbl text-right"><thead><tr><th class="py-2.5 px-3 text-center sticky left-0 border-r border-gray-200">날짜</th><th class="py-2.5 px-2 text-right">종가</th><th class="py-2.5 px-2 text-right">등락</th><th class="py-2.5 px-2 text-center">모드</th><th class="py-2.5 px-2 text-right">투자금</th><th class="py-2.5 px-2 text-right">매수여력</th><th class="py-2.5 px-2 text-center" style="color:#1D4ED8">매수량</th><th class="py-2.5 px-2 text-center">슬롯</th><th class="py-2.5 px-2" style="color:#1D4ED8">매도목표가</th><th class="py-2.5 px-2 text-center" style="color:#B91C1C">매도일</th><th class="py-2.5 px-2 text-center" style="color:#4338CA">인출금</th><th class="py-2.5 px-2" style="color:var(--ink)">평가액</th><th class="py-2.5 px-2">예수금</th><th class="py-2.5 px-2 cash-col hidden" style="color:var(--brand)">별도현금</th><th class="py-2.5 px-2 text-center cash-col hidden" style="color:var(--brand)">리밸런싱</th><th class="py-2.5 px-2">실현수익</th><th class="py-2.5 px-2">보유</th><th class="py-2.5 px-2 text-right border-l border-gray-200">DD</th></tr></thead><tbody id="logTableBody" class="text-gray-700"></tbody></table>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- TAB 2: 최적화 -->
         <div id="tabContentOptimization" class="hidden">
-            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-indigo-600 mb-6">
-                <h2 class="font-bold text-xl mb-4 text-indigo-800 flex items-center gap-2">⚡ 파라미터 최적화 (Random Search & Genetic)</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="panel">
+                <h2 class="panel-h" style="font-size:17px">파라미터 최적화 <small>무작위 탐색 · 진화형(유전 알고리즘)</small></h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-2">
                     <!-- 테스트 범위 설정 -->
-                    <div class="space-y-4">
-                        <h3 class="font-bold text-md text-gray-700 border-b pb-2">1. 테스트 범위 설정 (Min ~ Max)</h3>
-                        
-                        <!-- 안전 모드 (SF) -->
-                        <div class="bg-blue-50 p-3 rounded border border-blue-100">
-                            <h4 class="text-xs font-bold text-blue-700 mb-2">안전 모드 (SF)</h4>
-                            <div class="grid grid-cols-3 gap-2 text-xs">
-                                <div class="font-bold text-gray-500 self-center">매수(Loc) <span class="text-[10px] text-gray-400 font-normal">Step 0.1</span></div>
-                                <input type="number" id="optSfLocMin" value="0.1" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optSfLocMax" value="7.0" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Max">
-                                
-                                <div class="font-bold text-gray-500 self-center">매도(Profit) <span class="text-[10px] text-gray-400 font-normal">Step 0.1</span></div>
-                                <input type="number" id="optSfProfitMin" value="0.1" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optSfProfitMax" value="4.0" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Max">
-                                
-                                <div class="font-bold text-gray-500 self-center opt-split-range">분할(Split) <span class="text-[10px] text-gray-400 font-normal">Step 1</span></div>
-                                <input type="number" id="optSfSplitMin" value="6" step="1" class="border rounded px-1 text-center save-target opt-split-range" placeholder="Min"><input type="number" id="optSfSplitMax" value="10" step="1" class="border rounded px-1 text-center save-target opt-split-range" placeholder="Max">
-                                
-                                <div class="font-bold text-gray-500 self-center">보유(Hold) <span class="text-[10px] text-gray-400 font-normal">Step 5</span></div>
-                                <input type="number" id="optSfHoldMin" value="30" step="5" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optSfHoldMax" value="40" step="5" class="border rounded px-1 text-center save-target" placeholder="Max">
+                    <div class="space-y-3">
+                        <h3 class="text-[13px] font-bold text-gray-600 border-b border-gray-200 pb-2">테스트 범위 (최소 ~ 최대)</h3>
+
+                        <div class="rounded-lg border p-3" style="border-color:#C7D7F5;background:#F5F8FE">
+                            <h4 class="text-xs font-bold mb-2" style="color:var(--sf)">안전 모드 (SF)</h4>
+                            <div class="grid grid-cols-3 gap-2 text-xs items-center">
+                                <div class="font-semibold text-gray-600">매수 <span class="text-[10px] text-gray-400 font-normal">0.1 단위</span></div>
+                                <input type="number" id="optSfLocMin" value="0.1" step="0.1" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optSfLocMax" value="7.0" step="0.1" class="fld fld-sm save-target" placeholder="최대">
+                                <div class="font-semibold text-gray-600">매도 <span class="text-[10px] text-gray-400 font-normal">0.1 단위</span></div>
+                                <input type="number" id="optSfProfitMin" value="0.1" step="0.1" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optSfProfitMax" value="4.0" step="0.1" class="fld fld-sm save-target" placeholder="최대">
+                                <div class="font-semibold text-gray-600 opt-split-range">분할 <span class="text-[10px] text-gray-400 font-normal">1 단위</span></div>
+                                <input type="number" id="optSfSplitMin" value="6" step="1" class="fld fld-sm save-target opt-split-range" placeholder="최소"><input type="number" id="optSfSplitMax" value="10" step="1" class="fld fld-sm save-target opt-split-range" placeholder="최대">
+                                <div class="font-semibold text-gray-600">보유 <span class="text-[10px] text-gray-400 font-normal">5 단위</span></div>
+                                <input type="number" id="optSfHoldMin" value="30" step="5" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optSfHoldMax" value="40" step="5" class="fld fld-sm save-target" placeholder="최대">
                             </div>
-                            
-                            <!-- 고정 분할 및 비중 입력 (체크 시 표시) -->
                             <div id="optSfFixedArea" class="hidden mt-2 pt-2 border-t border-blue-200">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-xs font-bold text-blue-700">고정 슬롯 수</span>
-                                    <input type="number" id="optSfFixedSplit" value="8" oninput="updateOptWeightsUI('sf')" class="w-16 border border-blue-300 rounded px-1 text-center text-xs outline-none save-target">
+                                    <span class="text-xs font-bold" style="color:var(--sf)">고정 슬롯 수</span>
+                                    <input type="number" id="optSfFixedSplit" value="8" oninput="updateOptWeightsUI('sf')" class="fld fld-sm save-target" style="width:64px">
                                 </div>
                                 <div id="optSfWeightsDiv" class="flex flex-wrap gap-1 mt-1"></div>
                             </div>
                         </div>
 
-                        <!-- 공세 모드 (AG) -->
-                        <div class="bg-red-50 p-3 rounded border border-red-100">
-                            <h4 class="text-xs font-bold text-red-700 mb-2">공세 모드 (AG)</h4>
-                            <div class="grid grid-cols-3 gap-2 text-xs">
-                                <div class="font-bold text-gray-500 self-center">매수(Loc) <span class="text-[10px] text-gray-400 font-normal">Step 0.1</span></div>
-                                <input type="number" id="optAgLocMin" value="2.0" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optAgLocMax" value="5.0" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Max">
-                                
-                                <div class="font-bold text-gray-500 self-center">매도(Profit) <span class="text-[10px] text-gray-400 font-normal">Step 0.1</span></div>
-                                <input type="number" id="optAgProfitMin" value="1.0" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optAgProfitMax" value="7.0" step="0.1" class="border rounded px-1 text-center save-target" placeholder="Max">
-                                
-                                <div class="font-bold text-gray-500 self-center opt-split-range">분할(Split) <span class="text-[10px] text-gray-400 font-normal">Step 1</span></div>
-                                <input type="number" id="optAgSplitMin" value="6" step="1" class="border rounded px-1 text-center save-target opt-split-range" placeholder="Min"><input type="number" id="optAgSplitMax" value="10" step="1" class="border rounded px-1 text-center save-target opt-split-range" placeholder="Max">
-                                
-                                <div class="font-bold text-gray-500 self-center">보유(Hold) <span class="text-[10px] text-gray-400 font-normal">Step 1</span></div>
-                                <input type="number" id="optAgHoldMin" value="6" step="1" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optAgHoldMax" value="9" step="1" class="border rounded px-1 text-center save-target" placeholder="Max">
+                        <div class="rounded-lg border p-3" style="border-color:#F3CACA;background:#FEF6F6">
+                            <h4 class="text-xs font-bold mb-2" style="color:var(--ag)">공세 모드 (AG)</h4>
+                            <div class="grid grid-cols-3 gap-2 text-xs items-center">
+                                <div class="font-semibold text-gray-600">매수 <span class="text-[10px] text-gray-400 font-normal">0.1 단위</span></div>
+                                <input type="number" id="optAgLocMin" value="2.0" step="0.1" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optAgLocMax" value="5.0" step="0.1" class="fld fld-sm save-target" placeholder="최대">
+                                <div class="font-semibold text-gray-600">매도 <span class="text-[10px] text-gray-400 font-normal">0.1 단위</span></div>
+                                <input type="number" id="optAgProfitMin" value="1.0" step="0.1" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optAgProfitMax" value="7.0" step="0.1" class="fld fld-sm save-target" placeholder="최대">
+                                <div class="font-semibold text-gray-600 opt-split-range">분할 <span class="text-[10px] text-gray-400 font-normal">1 단위</span></div>
+                                <input type="number" id="optAgSplitMin" value="6" step="1" class="fld fld-sm save-target opt-split-range" placeholder="최소"><input type="number" id="optAgSplitMax" value="10" step="1" class="fld fld-sm save-target opt-split-range" placeholder="최대">
+                                <div class="font-semibold text-gray-600">보유 <span class="text-[10px] text-gray-400 font-normal">1 단위</span></div>
+                                <input type="number" id="optAgHoldMin" value="6" step="1" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optAgHoldMax" value="9" step="1" class="fld fld-sm save-target" placeholder="최대">
                             </div>
-
-                            <!-- 고정 분할 및 비중 입력 (체크 시 표시) -->
                             <div id="optAgFixedArea" class="hidden mt-2 pt-2 border-t border-red-200">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-xs font-bold text-red-700">고정 슬롯 수</span>
-                                    <input type="number" id="optAgFixedSplit" value="8" oninput="updateOptWeightsUI('ag')" class="w-16 border border-red-300 rounded px-1 text-center text-xs outline-none save-target">
+                                    <span class="text-xs font-bold" style="color:var(--ag)">고정 슬롯 수</span>
+                                    <input type="number" id="optAgFixedSplit" value="8" oninput="updateOptWeightsUI('ag')" class="fld fld-sm save-target" style="width:64px">
                                 </div>
                                 <div id="optAgWeightsDiv" class="flex flex-wrap gap-1 mt-1"></div>
                             </div>
                         </div>
-                        
-                        <!-- 복리반영률 (Rate) -->
-                        <div class="bg-purple-50 p-3 rounded border border-purple-100">
-                            <h4 class="text-xs font-bold text-purple-700 mb-2">복리반영률 (Rate)</h4>
-                            <div class="grid grid-cols-3 gap-2 text-xs">
-                                <div class="font-bold text-gray-500 self-center">수익반영(%) <span class="text-[10px] text-gray-400 font-normal">Step 5</span></div>
-                                <input type="number" id="optReinvestMin" value="60" step="5" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optReinvestMax" value="100" step="5" class="border rounded px-1 text-center save-target" placeholder="Max">
-                                <div class="font-bold text-gray-500 self-center">손실반영(%) <span class="text-[10px] text-gray-400 font-normal">Step 5</span></div>
-                                <input type="number" id="optLossMin" value="20" step="5" class="border rounded px-1 text-center save-target" placeholder="Min"><input type="number" id="optLossMax" value="100" step="5" class="border rounded px-1 text-center save-target" placeholder="Max">
+
+                        <div class="rounded-lg border p-3" style="border-color:#DDD3F5;background:#F9F7FE">
+                            <h4 class="text-xs font-bold mb-2" style="color:#6D28D9">복리 반영률</h4>
+                            <div class="grid grid-cols-3 gap-2 text-xs items-center">
+                                <div class="font-semibold text-gray-600">수익 반영 % <span class="text-[10px] text-gray-400 font-normal">5 단위</span></div>
+                                <input type="number" id="optReinvestMin" value="60" step="5" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optReinvestMax" value="100" step="5" class="fld fld-sm save-target" placeholder="최대">
+                                <div class="font-semibold text-gray-600">손실 반영 % <span class="text-[10px] text-gray-400 font-normal">5 단위</span></div>
+                                <input type="number" id="optLossMin" value="20" step="5" class="fld fld-sm save-target" placeholder="최소"><input type="number" id="optLossMax" value="100" step="5" class="fld fld-sm save-target" placeholder="최대">
                             </div>
                         </div>
                     </div>
 
                     <!-- 시뮬레이션 설정 -->
-                    <div class="space-y-4">
-                        <h3 class="font-bold text-md text-gray-700 border-b pb-2">2. 시뮬레이션 설정</h3>
-                        <div class="bg-indigo-50 p-2 rounded border border-indigo-100 mb-2">
-                            <h4 class="text-xs font-bold text-indigo-700 mb-2">인출 전략 옵션</h4>
-                            <div class="flex flex-col gap-1">
-                                <div class="flex items-center gap-2"><input type="checkbox" id="optEnableAnnualWithdrawal" onclick="toggleWithdrawalCheckboxes('annual')" class="w-3 h-3 text-pink-600 rounded focus:ring-pink-500 border-gray-300 cursor-pointer save-target"><label for="optEnableAnnualWithdrawal" class="text-xs text-gray-700 cursor-pointer select-none">양도세 인출전략 사용</label></div>
-                                <div class="flex items-center gap-2"><input type="checkbox" id="optEnableTaxOpt" class="w-3 h-3 text-green-600 rounded focus:ring-green-500 border-gray-300 cursor-pointer save-target"><label for="optEnableTaxOpt" class="text-xs text-gray-700 cursor-pointer select-none">양도세 최적화 (22% 초과 재입금)</label></div>
-                            </div>
-                            <div class="flex items-center gap-2 mt-2 pt-2 border-t border-indigo-200/50">
-                                <input type="checkbox" id="optEnableFixedWeights" onchange="toggleFixedWeights()" class="w-3 h-3 text-indigo-600 rounded focus:ring-indigo-500 border-gray-300 cursor-pointer save-target">
-                                <label for="optEnableFixedWeights" class="text-xs font-bold text-indigo-700 cursor-pointer select-none">메인 탭의 슬롯 수 및 비중 설정 고정 적용</label>
-                            </div>
-                            <p class="text-[10px] text-gray-400 mt-1">* 상세 수치(시작일, 이율 등)는 '백테스트 실행' 탭의 설정을 따릅니다.</p>
+                    <div class="space-y-3">
+                        <h3 class="text-[13px] font-bold text-gray-600 border-b border-gray-200 pb-2">시뮬레이션 설정</h3>
+                        <div class="rounded-lg border border-gray-200 p-3 space-y-1.5 text-xs">
+                            <label class="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="optEnableAnnualWithdrawal" onclick="toggleWithdrawalCheckboxes('annual')" class="chk save-target">양도세 인출전략 사용</label>
+                            <label class="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="optEnableTaxOpt" class="chk save-target">양도세 최적화 (22% 초과분 재입금)</label>
+                            <label class="flex items-center gap-2 cursor-pointer select-none pt-1.5 mt-1 border-t border-gray-100 font-bold" style="color:var(--brand)"><input type="checkbox" id="optEnableFixedWeights" onchange="toggleFixedWeights()" class="chk save-target">메인 탭의 슬롯 수 및 비중 설정 고정 적용</label>
+                            <p class="text-[11px] text-gray-400 pt-1">수수료·투자금 갱신 주기·인출 날짜와 비율은 '백테스트' 탭 설정을 따릅니다. 현금비중·리밸런싱은 최적화에 적용되지 않습니다(현금 0% 기준).</p>
                         </div>
-                        <div class="grid grid-cols-2 gap-3 mb-2">
-                            <div><label class="block text-xs font-bold text-gray-600 mb-1">시작일</label><input type="date" id="optStartDate" value="2014-01-01" class="w-full border border-gray-300 rounded px-2 py-1 text-xs outline-none save-target"></div>
-                            <div><label class="block text-xs font-bold text-gray-600 mb-1">종료일</label><input type="date" id="optEndDate" value="" class="w-full border border-gray-300 rounded px-2 py-1 text-xs outline-none save-target"></div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="lbl" for="optStartDate">시작일</label><input type="date" id="optStartDate" value="2014-01-01" class="fld save-target"></div>
+                            <div><label class="lbl" for="optEndDate">종료일</label><input type="date" id="optEndDate" value="" class="fld save-target"></div>
                         </div>
                         <div>
-                            <label class="block text-sm font-bold text-gray-600 mb-1">테스트 반복 횟수</label>
-                            <input type="number" id="optSampleCount" value="5000" class="w-full border border-gray-300 rounded px-3 py-2 save-target">
-                            <p class="text-xs text-gray-400 mt-1">* 횟수가 많을수록 시간이 오래 걸립니다.</p>
+                            <label class="lbl" for="optSampleCount">테스트 반복 횟수 (무작위 최적화)</label>
+                            <input type="number" id="optSampleCount" value="5000" class="fld save-target">
+                            <p class="text-[11px] text-gray-400 mt-1">횟수가 많을수록 오래 걸립니다.</p>
                         </div>
-                        
-                        <div class="bg-gray-50 p-2 rounded border border-gray-200 mt-2">
-                            <h4 class="text-xs font-bold text-gray-700 mb-2">3. 결과 필터링 (Limit)</h4>
+                        <div class="rounded-lg border border-gray-200 p-3">
+                            <h4 class="text-xs font-bold text-gray-600 mb-2">결과 필터</h4>
                             <div class="grid grid-cols-2 gap-2 text-xs">
-                                <div><label class="block text-gray-500">CAGR (Min %)</label><input type="number" id="optMinCagr" value="70" class="w-full border rounded px-1 text-right bg-white outline-none save-target"></div>
-                                <div><label class="block text-gray-500">MDD (Max %)</label><input type="number" id="optMaxMdd" value="50" class="w-full border rounded px-1 text-right bg-white outline-none save-target"></div>
-                                <div><label class="block text-gray-500">Pain Index (Max %)</label><input type="number" id="optMaxPain" value="9" class="w-full border rounded px-1 text-right bg-white outline-none save-target"></div>
-                                <div><label class="block text-gray-500">Calmar (Min)</label><input type="number" id="optMinCalmar" value="1.7" step="0.1" class="w-full border rounded px-1 text-right bg-white outline-none save-target"></div>
+                                <div><label class="lbl" for="optMinCagr">CAGR 최소 (%)</label><input type="number" id="optMinCagr" value="70" class="fld fld-sm save-target"></div>
+                                <div><label class="lbl" for="optMaxMdd">MDD 최대 (%)</label><input type="number" id="optMaxMdd" value="50" class="fld fld-sm save-target"></div>
+                                <div><label class="lbl" for="optMaxPain">Pain Index 최대 (%)</label><input type="number" id="optMaxPain" value="9" class="fld fld-sm save-target"></div>
+                                <div><label class="lbl" for="optMinCalmar">Calmar 최소</label><input type="number" id="optMinCalmar" value="1.7" step="0.1" class="fld fld-sm save-target"></div>
                             </div>
                         </div>
-
-                        <div class="grid grid-cols-2 gap-2 mt-6">
-                            <button id="btnRandom" onclick="runOptimization()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-2 rounded-lg shadow-md transition text-sm">⚡ 무작위 최적화</button>
-                            <button id="btnGenetic" onclick="runGeneticOptimization()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-2 rounded-lg shadow-md transition text-sm">🧬 진화형 최적화</button>
+                        <div class="grid grid-cols-2 gap-2 pt-2">
+                            <button id="btnRandom" onclick="runOptimization()" class="btn-primary py-3 text-sm disabled:opacity-50">무작위 최적화 실행</button>
+                            <button id="btnGenetic" onclick="runGeneticOptimization()" class="py-3 text-sm font-bold rounded-[10px] border disabled:opacity-50" style="border-color:var(--brand);color:var(--brand);background:#fff">진화형 최적화 실행</button>
                         </div>
-                        <div class="mt-4 flex flex-col gap-2 items-center">
-                            <label class="block text-xs font-bold text-gray-500">결과 정렬 (1순위 / 2순위)</label>
-                            <div class="flex gap-2 w-3/4">
-                                <select id="optSortBy1" onchange="sortAndDisplayOptimizationResults()" class="w-1/2 border border-gray-300 rounded px-3 py-2 bg-white text-sm outline-none focus:border-indigo-500 save-target">
-                                    <option value="CAGR">1순위: CAGR (높은순)</option><option value="GPR">1순위: GPR (높은순)</option><option value="MDD">1순위: MDD (낮은순)</option><option value="Pain">1순위: Pain Index (낮은순)</option><option value="Calmar">1순위: Calmar Ratio (높은순)</option>
-                                </select>
-                                <select id="optSortBy2" onchange="sortAndDisplayOptimizationResults()" class="w-1/2 border border-gray-300 rounded px-3 py-2 bg-white text-sm outline-none focus:border-indigo-500 save-target">
-                                    <option value="none">2순위: 선택 안함</option><option value="MDD">2순위: MDD (낮은순)</option><option value="CAGR">2순위: CAGR (높은순)</option><option value="GPR">2순위: GPR (높은순)</option><option value="Pain">2순위: Pain Index (낮은순)</option><option value="Calmar">2순위: Calmar Ratio (높은순)</option>
-                                </select>
-                            </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <span class="text-xs font-semibold text-gray-500 whitespace-nowrap">결과 정렬</span>
+                            <select id="optSortBy1" onchange="sortAndDisplayOptimizationResults()" class="fld save-target" style="font-size:12px">
+                                <option value="CAGR">1순위: CAGR (높은순)</option><option value="GPR">1순위: GPR (높은순)</option><option value="MDD">1순위: MDD (낮은순)</option><option value="Pain">1순위: Pain Index (낮은순)</option><option value="Calmar">1순위: Calmar Ratio (높은순)</option>
+                            </select>
+                            <select id="optSortBy2" onchange="sortAndDisplayOptimizationResults()" class="fld save-target" style="font-size:12px">
+                                <option value="none">2순위: 선택 안함</option><option value="MDD">2순위: MDD (낮은순)</option><option value="CAGR">2순위: CAGR (높은순)</option><option value="GPR">2순위: GPR (높은순)</option><option value="Pain">2순위: Pain Index (낮은순)</option><option value="Calmar">2순위: Calmar Ratio (높은순)</option>
+                            </select>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- 최적화 결과 -->
-                <div id="optResultArea" class="hidden">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                        <div class="bg-white p-3 rounded-lg shadow border border-gray-200"><h4 class="text-sm font-bold text-gray-700 mb-2 text-center">CAGR vs MDD</h4><div class="h-64"><canvas id="optChartCagrMdd"></canvas></div></div>
-                        <div class="bg-white p-3 rounded-lg shadow border border-gray-200"><h4 class="text-sm font-bold text-gray-700 mb-2 text-center">CAGR vs Pain Index</h4><div class="h-64"><canvas id="optChartCagrPain"></canvas></div></div>
-                    </div>
-                    <div class="flex justify-between items-center mb-3"><h3 class="font-bold text-lg text-gray-700">🏆 최적화 결과 (Top 30)</h3><span id="optStatsText" class="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded"></span></div>
-                    <div class="overflow-x-auto"><table class="min-w-full text-xs text-right border-collapse bg-white shadow-sm rounded-lg overflow-hidden"><thead class="bg-indigo-50 text-indigo-800 uppercase font-bold"><tr><th class="py-3 px-2 text-center">순위</th><th class="py-3 px-2">CAGR</th><th class="py-3 px-2">MDD</th><th class="py-3 px-2">Pain Index</th><th class="py-3 px-2">GPR</th><th class="py-3 px-2">Calmar</th><th class="py-3 px-2 bg-blue-50">SF 매수</th><th class="py-3 px-2 bg-blue-50">SF 매도</th><th class="py-3 px-2 bg-blue-50">SF 슬롯</th><th class="py-3 px-2 bg-blue-50">SF 보유</th><th class="py-3 px-2 bg-red-50">AG 매수</th><th class="py-3 px-2 bg-red-50">AG 매도</th><th class="py-3 px-2 bg-red-50">AG 슬롯</th><th class="py-3 px-2 bg-red-50">AG 보유</th><th class="py-3 px-2 bg-purple-50">수익반영률</th><th class="py-3 px-2 bg-purple-50">손실반영률</th><th class="py-3 px-2 text-center">적용</th></tr></thead><tbody id="optTableBody" class="divide-y divide-gray-100"></tbody></table></div>
+            <!-- 최적화 결과 -->
+            <div id="optResultArea" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                    <div class="panel" style="margin-bottom:0"><h4 class="text-sm font-bold text-gray-700 mb-2">CAGR vs MDD</h4><div class="h-64"><canvas id="optChartCagrMdd"></canvas></div></div>
+                    <div class="panel" style="margin-bottom:0"><h4 class="text-sm font-bold text-gray-700 mb-2">CAGR vs Pain Index</h4><div class="h-64"><canvas id="optChartCagrPain"></canvas></div></div>
+                </div>
+                <div class="panel">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3"><h3 class="panel-h" style="margin-bottom:0">최적화 결과 <small>상위 30개</small></h3><span id="optStatsText" class="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded"></span></div>
+                    <div class="overflow-x-auto"><table class="tbl text-right"><thead><tr><th class="py-2.5 px-2 text-center">순위</th><th class="py-2.5 px-2 text-right">CAGR</th><th class="py-2.5 px-2 text-right">MDD</th><th class="py-2.5 px-2 text-right">Pain</th><th class="py-2.5 px-2 text-right">GPR</th><th class="py-2.5 px-2 text-right">Calmar</th><th class="py-2.5 px-2 text-right" style="color:var(--sf)">SF 매수</th><th class="py-2.5 px-2 text-right" style="color:var(--sf)">SF 매도</th><th class="py-2.5 px-2 text-right" style="color:var(--sf)">SF 슬롯</th><th class="py-2.5 px-2 text-right" style="color:var(--sf)">SF 보유</th><th class="py-2.5 px-2 text-right" style="color:var(--ag)">AG 매수</th><th class="py-2.5 px-2 text-right" style="color:var(--ag)">AG 매도</th><th class="py-2.5 px-2 text-right" style="color:var(--ag)">AG 슬롯</th><th class="py-2.5 px-2 text-right" style="color:var(--ag)">AG 보유</th><th class="py-2.5 px-2 text-right" style="color:#6D28D9">수익반영</th><th class="py-2.5 px-2 text-right" style="color:#6D28D9">손실반영</th><th class="py-2.5 px-2 text-center">적용</th></tr></thead><tbody id="optTableBody" class="divide-y divide-gray-100"></tbody></table></div>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 
     <script>
         // ===== 전역 변수 =====
@@ -527,7 +579,7 @@
             for(let i = 0; i < split; i++) {
                 html += `<div class="flex flex-col items-center" style="width: 2.2rem;">
                             <span class="text-[8px] text-gray-400">#${i+1}</span>
-                            <input type="number" id="${mode}Weight_${i}" value="${currentWeights[mode][i]}" onchange="syncWeight('${mode}', ${i}, this.value)" class="w-full border border-gray-300 rounded px-1 text-center text-xs outline-none save-target" step="0.1" min="0.1">
+                            <input type="number" id="${mode}Weight_${i}" value="${currentWeights[mode][i]}" onchange="syncWeight('${mode}', ${i}, this.value)" class="fld fld-sm save-target" step="0.1" min="0.1">
                          </div>`;
             }
             container.innerHTML = html;
@@ -551,7 +603,7 @@
             for(let i = 0; i < split; i++) {
                 html += `<div class="flex flex-col items-center" style="width: 2.2rem;">
                             <span class="text-[8px] text-gray-400">#${i+1}</span>
-                            <input type="number" id="opt${mode.charAt(0).toUpperCase() + mode.slice(1)}Weight_${i}" value="${optWeights[mode][i]}" onchange="syncOptWeight('${mode}', ${i}, this.value)" class="w-full border border-blue-300 rounded px-1 text-center text-xs outline-none save-target" step="0.1" min="0.1">
+                            <input type="number" id="opt${mode.charAt(0).toUpperCase() + mode.slice(1)}Weight_${i}" value="${optWeights[mode][i]}" onchange="syncOptWeight('${mode}', ${i}, this.value)" class="fld fld-sm save-target" step="0.1" min="0.1">
                          </div>`;
             }
             container.innerHTML = html;
@@ -1509,7 +1561,8 @@
             document.getElementById('resultArea').classList.remove('hidden');
             document.getElementById('resFinalValue').innerText = `$${formatNum(stats.finalValue,0)}`;
             document.getElementById('resTotalReturn').innerText = `${formatNum(stats.totalReturn,0)}%`;
-            document.getElementById('resTotalReturn').className = `text-xl font-extrabold mt-1 ${stats.totalReturn>=0?'text-red-500':'text-blue-600'}`;
+            document.getElementById('resTotalReturn').className = `kpi-v2 ${stats.totalReturn>=0?'text-red-600':'text-blue-700'}`;
+            document.getElementById('resCagr').className = `kpi-v1 ${stats.cagr>=0?'text-red-600':'text-blue-700'}`;
             document.getElementById('resCagr').innerText = `${formatNum(stats.cagr)}%`;
             document.getElementById('resMdd').innerText  = `${formatNum(stats.mdd)}%`;
             document.getElementById('resPain').innerText = `${formatNum(stats.painIndex)}%`;
@@ -1529,6 +1582,27 @@
             drawTable(history);
             drawMonthlyHeatmap(calculateMonthlyReturns(history));
             fitSummaryValues();
+            updateResultNav();
+        }
+
+        // ===== 결과 바로가기: 숨겨진 섹션의 링크는 감춤 =====
+        function updateResultNav() {
+            const pairs = [['navCashCompare','cashCompareArea'],['navSlot','slotMetricsArea']];
+            pairs.forEach(([nav, area]) => {
+                const a = document.getElementById(area), n = document.getElementById(nav);
+                if (a && n) n.classList.toggle('hidden', a.classList.contains('hidden'));
+            });
+        }
+        // ===== 단축키: Ctrl(⌘) + Enter → 백테스트 실행 =====
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.getElementById('tabContentBacktest').classList.contains('hidden')) {
+                e.preventDefault(); runBacktest();
+            }
+        });
+        // ===== 차트 기본 글꼴·색 =====
+        if (window.Chart) {
+            Chart.defaults.font.family = "'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif";
+            Chart.defaults.color = '#6B7785';
         }
 
         // ===== 결과 요약 칸: 글자가 칸을 넘으면 칸 안에 들어올 때까지 글자 크기 축소 =====
